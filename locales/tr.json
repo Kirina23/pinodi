@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Pinodi",
+    "NSCameraUsageDescription": "Pinodi, bir görevin fotoğrafını çekebilmen için kamerayı kullanır.",
+    "NSPhotoLibraryUsageDescription": "Pinodi, görevlerin için fotoğraf ve video seçmene olanak tanır.",
+    "NSPhotoLibraryAddUsageDescription": "Görseli Kaydet’i seçtiğinde Pinodi planlarının görsellerini Fotoğraflar’a kaydeder.",
+    "NSCalendarsFullAccessUsageDescription": "Pinodi tarihli görevlerini seçtiğin takvime ekler ve bu etkinlikleri güncel tutar.",
+    "NSCalendarsUsageDescription": "Pinodi tarihli görevlerini seçtiğin takvime ekler ve bu etkinlikleri güncel tutar."
+  }
+}

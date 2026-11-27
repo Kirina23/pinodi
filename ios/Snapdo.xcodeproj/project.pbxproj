@@ -15,6 +15,16 @@
 		DFD1DF53B43543AEA9949F97 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 73D34410115D471DB58D8DF0 /* PrivacyInfo.xcprivacy */; };
 		DCCE6CD8F9FD4C7EB44F6AC0 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = E7FEF4805C014CA587983497 /* InfoPlist.strings */; };
 		5B3CF41F0F614B698F72FB99 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5DEA36FF04B6433F99888F32 /* InfoPlist.strings */; };
+		FFF4359B4F43C8674AE7E306 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AB66EB787867F6C7E30DB64D /* InfoPlist.strings */; };
+		40647F60AD1F02D2C208D914 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F37DF36B9BB906DB77F042C3 /* InfoPlist.strings */; };
+		371D4BD8F0C61490211B5A09 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = E8E7241C049976C57ADFF657 /* InfoPlist.strings */; };
+		F06BFD00BB4439F3A6C509ED /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9DA0676BB1157E0BECF96A9A /* InfoPlist.strings */; };
+		8A4BB46A03456DA3501029ED /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 489C87AEA02339AB056DF5F0 /* InfoPlist.strings */; };
+		52E6A57FD4366931B101F8EA /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 73D3EDCAA5C7960EABC19E13 /* InfoPlist.strings */; };
+		6912A7ACAB58BAAAA1F8D800 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0775F081E9EED92D7EF459E3 /* InfoPlist.strings */; };
+		A51FA23AB1A0181D1D3D7D91 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 69138C16CDA5192247801AA8 /* InfoPlist.strings */; };
+		1C31F74B6A7CF1C6D0ED514D /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C2E82F9E59CBC5FA7A03BA5C /* InfoPlist.strings */; };
+		72B65F75AB933DA23CC9F66C /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 33DD5B0DCBF797D96679DDC4 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -30,6 +40,16 @@
 		73D34410115D471DB58D8DF0 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; name = "PrivacyInfo.xcprivacy"; path = "Snapdo/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
 		E7FEF4805C014CA587983497 /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "en.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
 		5DEA36FF04B6433F99888F32 /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "ru.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
+		AB66EB787867F6C7E30DB64D /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "es.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
+		F37DF36B9BB906DB77F042C3 /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "pt.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
+		E8E7241C049976C57ADFF657 /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "fr.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
+		9DA0676BB1157E0BECF96A9A /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "de.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
+		489C87AEA02339AB056DF5F0 /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "it.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
+		73D3EDCAA5C7960EABC19E13 /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "ja.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
+		0775F081E9EED92D7EF459E3 /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "ko.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
+		69138C16CDA5192247801AA8 /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
+		C2E82F9E59CBC5FA7A03BA5C /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
+		33DD5B0DCBF797D96679DDC4 /* InfoPlist.strings */ = {isa = PBXFileReference; name = "InfoPlist.strings"; path = "tr.lproj/InfoPlist.strings"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.strings; explicitFileType = undefined; includeInIndex = 0; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -100,6 +120,16 @@
 				BB2F792C24A3F905000567C9 /* Expo.plist */,
 				33066B6F5BD24785A6C27999 /* en.lproj */,
 				927923A18FF142F7A989F752 /* ru.lproj */,
+				0E51EFFA6F18D1C0ED7B245B /* es.lproj */,
+				F00A6A1369A3AE4E73DA865E /* pt.lproj */,
+				08F9F501ADF6F3861507CFEB /* fr.lproj */,
+				69DB7FC5F00114BD8972EB7E /* de.lproj */,
+				313A8E9D726E7D3D7AA4B4EF /* it.lproj */,
+				EAEAC006CEB49B38FC9EEA72 /* ja.lproj */,
+				BC89E1C6CEECB58A12C83D5B /* ko.lproj */,
+				27CF5DDAD820E814189887EC /* zh-Hans.lproj */,
+				B8464EA5315E54BF5F717ECD /* zh-Hant.lproj */,
+				DB548FD5E82A3C314AA6AB32 /* tr.lproj */,
 			);
 			name = Supporting;
 			path = Snapdo/Supporting;
@@ -120,6 +150,96 @@
 				5DEA36FF04B6433F99888F32 /* InfoPlist.strings */,
 			);
 			name = ru.lproj;
+			sourceTree = "<group>";
+			path = "";
+		};
+		0E51EFFA6F18D1C0ED7B245B /* es.lproj */ = {
+			isa = "PBXGroup";
+			children = (
+				AB66EB787867F6C7E30DB64D /* InfoPlist.strings */,
+			);
+			name = es.lproj;
+			sourceTree = "<group>";
+			path = "";
+		};
+		F00A6A1369A3AE4E73DA865E /* pt.lproj */ = {
+			isa = "PBXGroup";
+			children = (
+				F37DF36B9BB906DB77F042C3 /* InfoPlist.strings */,
+			);
+			name = pt.lproj;
+			sourceTree = "<group>";
+			path = "";
+		};
+		08F9F501ADF6F3861507CFEB /* fr.lproj */ = {
+			isa = "PBXGroup";
+			children = (
+				E8E7241C049976C57ADFF657 /* InfoPlist.strings */,
+			);
+			name = fr.lproj;
+			sourceTree = "<group>";
+			path = "";
+		};
+		69DB7FC5F00114BD8972EB7E /* de.lproj */ = {
+			isa = "PBXGroup";
+			children = (
+				9DA0676BB1157E0BECF96A9A /* InfoPlist.strings */,
+			);
+			name = de.lproj;
+			sourceTree = "<group>";
+			path = "";
+		};
+		313A8E9D726E7D3D7AA4B4EF /* it.lproj */ = {
+			isa = "PBXGroup";
+			children = (
+				489C87AEA02339AB056DF5F0 /* InfoPlist.strings */,
+			);
+			name = it.lproj;
+			sourceTree = "<group>";
+			path = "";
+		};
+		EAEAC006CEB49B38FC9EEA72 /* ja.lproj */ = {
+			isa = "PBXGroup";
+			children = (
+				73D3EDCAA5C7960EABC19E13 /* InfoPlist.strings */,
+			);
+			name = ja.lproj;
+			sourceTree = "<group>";
+			path = "";
+		};
+		BC89E1C6CEECB58A12C83D5B /* ko.lproj */ = {
+			isa = "PBXGroup";
+			children = (
+				0775F081E9EED92D7EF459E3 /* InfoPlist.strings */,
+			);
+			name = ko.lproj;
+			sourceTree = "<group>";
+			path = "";
+		};
+		27CF5DDAD820E814189887EC /* zh-Hans.lproj */ = {
+			isa = "PBXGroup";
+			children = (
+				69138C16CDA5192247801AA8 /* InfoPlist.strings */,
+			);
+			name = zh-Hans.lproj;
+			sourceTree = "<group>";
+			path = "";
+		};
+		B8464EA5315E54BF5F717ECD /* zh-Hant.lproj */ = {
+			isa = "PBXGroup";
+			children = (
+				C2E82F9E59CBC5FA7A03BA5C /* InfoPlist.strings */,
+			);
+			name = zh-Hant.lproj;
+			sourceTree = "<group>";
+			path = "";
+		};
+		DB548FD5E82A3C314AA6AB32 /* tr.lproj */ = {
+			isa = "PBXGroup";
+			children = (
+				33DD5B0DCBF797D96679DDC4 /* InfoPlist.strings */,
+			);
+			name = tr.lproj;
 			sourceTree = "<group>";
 			path = "";
 		};
@@ -166,6 +286,17 @@
 			knownRegions = (
 				en,
 				Base,
+				ru,
+				es,
+				pt,
+				fr,
+				de,
+				it,
+				ja,
+				ko,
+				"zh-Hans",
+				"zh-Hant",
+				tr,
 			);
 			mainGroup = 83CBB9F61A601CBA00E9B192;
 			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
@@ -188,6 +319,16 @@
 				DFD1DF53B43543AEA9949F97 /* PrivacyInfo.xcprivacy in Resources */,
 				DCCE6CD8F9FD4C7EB44F6AC0 /* InfoPlist.strings in Resources */,
 				5B3CF41F0F614B698F72FB99 /* InfoPlist.strings in Resources */,
+				FFF4359B4F43C8674AE7E306 /* InfoPlist.strings in Resources */,
+				40647F60AD1F02D2C208D914 /* InfoPlist.strings in Resources */,
+				371D4BD8F0C61490211B5A09 /* InfoPlist.strings in Resources */,
+				F06BFD00BB4439F3A6C509ED /* InfoPlist.strings in Resources */,
+				8A4BB46A03456DA3501029ED /* InfoPlist.strings in Resources */,
+				52E6A57FD4366931B101F8EA /* InfoPlist.strings in Resources */,
+				6912A7ACAB58BAAAA1F8D800 /* InfoPlist.strings in Resources */,
+				A51FA23AB1A0181D1D3D7D91 /* InfoPlist.strings in Resources */,
+				1C31F74B6A7CF1C6D0ED514D /* InfoPlist.strings in Resources */,
+				72B65F75AB933DA23CC9F66C /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

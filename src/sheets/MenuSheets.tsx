@@ -36,7 +36,8 @@ export function MenuSheet() {
     };
   }, []);
   const n = app.data.settings.notify ?? DEFAULT_NOTIFY;
-  const remindersOn = status === 'granted' && (n.today || n.nudge || n.weekly);
+  const remindersOn = status === 'granted' && (n.today || n.nudge || n.weekly || n.atTime !== false);
+  const cal = app.data.settings.calendar;
   let first = true;
   const isFirst = () => {
     const f = first;
@@ -98,6 +99,7 @@ export function MenuSheet() {
 
       <T style={styles.section}>{t('settingsSection')}</T>
       <ActionRow first icon="bell" label={t('notifications')} note={status === null ? undefined : remindersOn ? t('on') : t('off')} onPress={() => ui.openSheet({ name: 'notify', back: { name: 'menu' } })} testID="menu-notify" />
+      <ActionRow icon="calendarSync" label={t('calendar')} note={cal?.on ? t('on') : t('off')} onPress={() => ui.openSheet({ name: 'calendar', back: { name: 'menu' } })} testID="menu-calendar" />
       <ActionRow icon="infinity" label={t('proName')} note={app.pro ? 'Pro' : `${activeCount(app.data)} / ${FREE_CARD_LIMIT}`} onPress={() => ui.openSheet({ name: 'pro', reason: 'info' })} testID="menu-pro" />
       {/* Web stand only (never in the iPhone app): try the app with and without Pro. */}
       {testSwitchAvailable() ? (

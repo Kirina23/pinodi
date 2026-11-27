@@ -21,6 +21,8 @@ import { NoteSheet } from './src/sheets/NoteSheet';
 import { OfferHost } from './src/overlays/Offer';
 import { INTRO, LaunchIntro } from './src/overlays/LaunchIntro';
 import { useEngagement } from './src/state/useEngagement';
+import { useCalendarSync } from './src/state/useCalendarSync';
+import { CalendarSheet } from './src/sheets/CalendarSheet';
 import { ProSheet } from './src/sheets/ProSheet';
 import { ShareSheet } from './src/sheets/ShareSheet';
 import { AppStateProvider, useApp } from './src/state/AppState';
@@ -30,7 +32,7 @@ import { loadWebFonts } from './src/webFonts';
 import { applyStandParams } from './src/stand';
 import { StandInsets } from './src/components/StandInsets';
 
-setLang(pickLang(getLocales()[0]?.languageCode));
+setLang(pickLang(getLocales()[0]?.languageCode, getLocales()[0]?.languageTag));
 applyStandParams(); // web stand only (no-op on iPhone)
 loadWebFonts();
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -55,6 +57,8 @@ function renderSheet(r: SheetRoute) {
       return <NotifySheet />;
     case 'notifyAsk':
       return <NotifyAskSheet />;
+    case 'calendar':
+      return <CalendarSheet />;
     case 'period':
       return <PeriodSheet />;
     case 'listForm':
@@ -71,6 +75,7 @@ function renderSheet(r: SheetRoute) {
 function Root() {
   const { ready } = useApp();
   useEngagement();
+  useCalendarSync();
   // launch animation: the board settles from 96 % while the icon flies away (LaunchIntro hides the splash)
   const board = useRef(new Animated.Value(0)).current;
   const [intro, setIntro] = useState(true);

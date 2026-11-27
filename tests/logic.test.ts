@@ -1,7 +1,8 @@
 import { test, done, assert } from './_t';
 import { parseISO, iso } from '../src/i18n/format';
 import { seedData } from '../src/model/seed';
-import { currentTasks, periodBounds, rangeText, dateLabel, defaultDue, emptyKind, activeCount, addBlockReason, restoreBlocked, bundleFiles, cardSubtitle, reorder, stepSize, normaliseData, listCount, shiftAnchor, referencedUris, fileKindLabel, titleFromFileName } from '../src/model/logic';
+import { currentTasks, periodBounds, rangeText, dateLabel, defaultDue, emptyKind, activeCount, addBlockReason, restoreBlocked, bundleFiles, cardSubtitle, reorder, stepSize, normaliseData, listCount, shiftAnchor, referencedUris, fileKindLabel, titleFromFileName, docCount, docsBlocked, docsIn } from '../src/model/logic';
+import { FREE_DOC_LIMIT } from '../src/model/constants';
 import { shareText } from '../src/model/share';
 import type { AppData, Media, Task } from '../src/model/types';
 
@@ -141,5 +142,22 @@ test('share text', () => {
   assert.ok(s.includes('○ Планы на неделю · 5 нояб.'));
   const photo = shareText([{ ...d.tasks[0], title: '' }], 'Задачи', '', today, 'ru');
   assert.ok(photo.includes('○ Фото'), 'a photo without a caption is «Фото» in shared text');
+});
+test('№22: free — up to 3 documents in open tasks; photos, videos, examples and done tasks don\'t count', () => {
+  assert.equal(FREE_DOC_LIMIT, 3);
+  const pdf = (n: string) => media('file', n + '.pdf');
+  const d: AppData = { version: 1, lists: [], settings: {}, tasks: [
+    task('a', { files: [pdf('a1'), pdf('a2')], cover: media('image', 'p') }),
+    task('b', { files: [pdf('b1'), media('video', 'v')], done: true }),
+    task('c', { files: [pdf('c1')], demo: true }),
+    task('d', { files: [media('image', 'q')] }),
+  ] };
+  assert.equal(docsIn([pdf('x'), media('image', 'y'), media('video', 'z')]), 1);
+  assert.equal(docCount(d), 2, 'only the 2 PDFs of the open own task');
+  assert.equal(docCount(d, 'a'), 0, 'except the task being edited');
+  assert.equal(docsBlocked(d, 1, false), false, '3rd document is fine');
+  assert.equal(docsBlocked(d, 2, false), true, '4th needs Pro');
+  assert.equal(docsBlocked(d, 5, true), false, 'Pro: no limit');
+  assert.equal(docsBlocked(d, 0, false), false, 'photos only: never blocked');
 });
 done('logic');

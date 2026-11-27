@@ -2,23 +2,28 @@
 //  • "Today's tasks": in the morning, only on days that have tasks with that date (next 7 days);
 //  • "Gentle reminder": one message 3 days after the app was last opened (re-planned on every visit,
 //    so it only fires if the person really stayed away);
-//  • "Weekly plan" (off by default): Sunday 19:00, the coming week.
-// Never more than one message a day: "today" wins, then "weekly", then "nudge".
+//  • "Weekly plan" (off by default): Sunday 19:00, the coming week;
+//  • "At the task's time": a task with a time gets one message exactly then (next 7 days).
+// Never more than one of the first three a day: "today" wins, then "weekly", then "nudge".
+// A time the person set themselves is always kept (it is what they asked for).
 // Examples (demo cards) never trigger reminders. Pure and tested (tests/reminders.test.ts).
 import { t, type Lang } from '../i18n';
 import { addDays, iso, taskCount } from '../i18n/format';
+import { timeLabel } from './logic';
 import type { AppData, NotifySettings, Task } from './types';
 
 export interface Reminder {
   id: string;
-  kind: 'today' | 'nudge' | 'weekly';
+  kind: 'today' | 'nudge' | 'weekly' | 'time';
   /** ms since 1970 */
   at: number;
   title: string;
   body: string;
 }
 
-export const DEFAULT_NOTIFY: NotifySettings = { today: true, nudge: true, weekly: false, hour: 9 };
+export const DEFAULT_NOTIFY: NotifySettings = { today: true, nudge: true, weekly: false, atTime: true, hour: 9 };
+/** iOS keeps at most 64 waiting notifications per app. */
+export const MAX_TIMED = 40;
 export const NUDGE_AFTER_DAYS = 3;
 export const EVENING_HOUR = 19;
 const DAYS_AHEAD = 7;
@@ -85,13 +90,33 @@ export function planReminders(data: AppData, now: Date, lang: Lang, s: NotifySet
     });
   }
 
-  // At most one message a day.
-  const rank = { today: 0, weekly: 1, nudge: 2 } as const;
+  // At most one of these a day.
+  const rank = { today: 0, weekly: 1, nudge: 2, time: 3 } as const;
   const byDay = new Map<string, Reminder>();
   for (const r of out) {
     const key = iso(new Date(r.at));
     const had = byDay.get(key);
     if (!had || rank[r.kind] < rank[had.kind]) byDay.set(key, r);
   }
-  return [...byDay.values()].sort((a, b) => a.at - b.at);
+
+  // Tasks with a time: exactly then.
+  const timed: Reminder[] = [];
+  if (s.atTime !== false) {
+    const last = iso(addDays(now, DAYS_AHEAD - 1));
+    for (const task of own) {
+      if (!task.due || !task.time || task.due < iso(now) || task.due > last) continue;
+      const when = taskStart(task);
+      if (!later(when)) continue;
+      timed.push({ id: `time-${task.id}`, kind: 'time', at: when, title: shortTitle(task, lang), body: t('nTimeBody', { time: timeLabel(task.time, lang) }, lang) });
+    }
+    timed.sort((a, b) => a.at - b.at).splice(MAX_TIMED);
+  }
+  return [...byDay.values(), ...timed].sort((a, b) => a.at - b.at);
+}
+
+/** The moment a task with a date and a time starts (local time), in ms. */
+export function taskStart(task: Pick<Task, 'due' | 'time'>) {
+  const [y, m, d] = task.due.split('-').map(Number);
+  const [hh, mm] = (task.time ?? '00:00').split(':').map(Number);
+  return new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
 }

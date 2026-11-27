@@ -27,6 +27,8 @@ export interface CardProps {
   dragging?: boolean;
   /** Static copy (drag ghost / share picture): no buttons react. */
   ghost?: boolean;
+  /** On the «Выполнено» board: the corner says «Вернуть» in words instead of a filled tick. */
+  doneBoard?: boolean;
   onOpen?: () => void;
   onLongPress?: () => void;
   onCheck?: () => void;
@@ -55,6 +57,11 @@ export function TaskCard(p: CardProps) {
       Animated.timing(fade, { toValue: 0, duration: 300, delay: 650, useNativeDriver: true }).start();
     } else fade.setValue(1);
   }, [p.completing, fade]);
+
+  // Pressed: the card gives a little (97 %) and springs back — a tactile «I felt that».
+  const press = useRef(new Animated.Value(1)).current;
+  const squeeze = (to: number) =>
+    Animated.spring(press, { toValue: to, useNativeDriver: Platform.OS !== 'web', speed: to < 1 ? 50 : 18, bounciness: to < 1 ? 0 : 6 }).start();
 
   // ── Size with two fingers (unlocked / layout mode) ──
   // Spread the fingers → one size larger, pinch → one size smaller (again for every further 30 %).
@@ -134,13 +141,15 @@ export function TaskCard(p: CardProps) {
       {...pinchProps}
       style={[
         styles.card,
-        { width: p.w, height: p.h, opacity: p.dragging ? 0.18 : fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] },
+        { width: p.w, height: p.h, opacity: p.dragging ? 0.18 : fade, transform: [{ scale: Animated.multiply(fade.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }), press) }] },
         textOnly && styles.textCard,
       ]}
       pointerEvents={p.ghost ? 'none' : p.completing ? 'none' : 'auto'}
     >
       <Pressable
         style={({ pressed }) => [StyleSheet.absoluteFill, pressed && !layout && styles.pressed]}
+        onPressIn={layout || p.ghost ? undefined : () => squeeze(0.97)}
+        onPressOut={layout || p.ghost ? undefined : () => squeeze(1)}
         onPress={layout ? undefined : p.onOpen}
         onLongPress={layout ? undefined : p.onLongPress}
         delayLongPress={Platform.OS === 'web' ? 550 : 380}
@@ -194,11 +203,20 @@ export function TaskCard(p: CardProps) {
         ) : null}
       </Pressable>
 
-      {!layout ? (
+      {!layout && p.doneBoard ? (
+        // «Выполнено» board: «Вернуть» in words — clearer than taking the tick off.
+        <Tap style={styles.restorePill} onPress={p.onCheck} disabled={p.ghost} scale accessibilityLabel={t('restoreNamed', { name })} testID={`restore-${task.id}`}>
+          <Icon name="undo" size={14} color={C.ink} />
+          <T style={styles.restoreText} maxFontSizeMultiplier={1.2}>
+            {t('ctxRestore')}
+          </T>
+        </Tap>
+      ) : !layout ? (
         <Tap
           style={styles.check}
           onPress={p.onCheck}
           disabled={p.ghost}
+          scale
           accessibilityRole="checkbox"
           accessibilityState={{ checked: shownDone }}
           accessibilityLabel={shownDone ? t('restoreNamed', { name }) : t('completeNamed', { name })}
@@ -267,6 +285,9 @@ const styles = StyleSheet.create({
   small: { color: '#fff', fontSize: 12, lineHeight: 15, marginTop: 5, opacity: 0.87, ...shadowText },
   // .task .file-kind — top-left, clear of the check button.
   fileKind: { position: 'absolute', left: 16, top: 20, right: 56, fontSize: 11, fontWeight: '600', color: C.muted, letterSpacing: 0.55 },
+  // «Вернуть» on the done board: a white pill in the corner, 44 pt high to tap.
+  restorePill: { position: 'absolute', top: 6, right: 6, height: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.94)', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
+  restoreText: { fontSize: 13, fontWeight: '600', color: C.ink },
   // .check{top:6px;right:6px;width:44px;height:44px} .check-inner{30px white circle, shadow 0 1px 7px #0001}
   check: { position: 'absolute', top: 6, right: 6, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   checkInner: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 3.5, shadowOffset: { width: 0, height: 1 } },

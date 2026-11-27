@@ -1,8 +1,12 @@
 // Photo / video previews and the attachment list (.photo-preview, .detail-photo, .attachment-list).
 import { Image } from 'expo-image';
+import { useEventListener } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { getLang, t } from '../i18n';
+import { durationLabel } from '../i18n/format';
+import { haptic } from '../state/haptic';
 import { fileKindLabel } from '../model/logic';
 import type { Media } from '../model/types';
 import { mediaSource } from '../storage/media';
@@ -17,13 +21,51 @@ export function fitHeight(m: Media, width: number, maxH: number) {
   return Math.min(maxH, Math.round((width * h) / w));
 }
 
+/**
+ * A video in an open task. Before it plays it shows its own frame with a big round ▶ and the length,
+ * so it is clear at once that this is a video and how to start it (before, the native player sat
+ * there black, with its controls hidden until a tap). Tap → it plays with the iPhone's own controls
+ * (pause, scrubbing, full screen). At the end the frame and ▶ come back for another go.
+ */
 export function VideoPlayer({ media, style }: { media: Media; style?: StyleProp<ViewStyle> }) {
   const player = useVideoPlayer(mediaSource(media.uri), (p) => {
     p.loop = false;
   });
+  const [started, setStarted] = useState(false);
+  const cover = useRef(new Animated.Value(1)).current;
+  useEventListener(player, 'playToEnd', () => {
+    setStarted(false);
+    Animated.timing(cover, { toValue: 1, duration: 220, useNativeDriver: true }).start();
+    try {
+      player.currentTime = 0;
+    } catch {}
+  });
+  const play = () => {
+    haptic('light');
+    setStarted(true);
+    Animated.timing(cover, { toValue: 0, duration: 180, useNativeDriver: true }).start();
+    player.play();
+  };
+  const poster = media.poster ? mediaSource(media.poster) : null;
+  const length = media.duration && media.duration >= 1 ? durationLabel(media.duration) : '';
   return (
     <View style={[styles.video, style]} testID="video-player">
-      <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls contentFit="contain" fullscreenOptions={{ enable: true }} accessibilityLabel={media.name || t('videoOfTask')} />
+      <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={started} contentFit="contain" fullscreenOptions={{ enable: true }} accessibilityLabel={media.name || t('videoOfTask')} />
+      {!started ? (
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: cover }]}>
+          <Pressable style={styles.videoCover} onPress={play} accessibilityRole="button" accessibilityLabel={t('playVideo')} testID="video-play">
+            {poster ? <Image source={poster} style={StyleSheet.absoluteFill} contentFit="contain" /> : null}
+            <View style={styles.playRound}>
+              <Icon name="play" size={30} color="#fff" />
+            </View>
+            {length ? (
+              <View style={styles.videoLength}>
+                <T style={styles.videoLengthText}>{length}</T>
+              </View>
+            ) : null}
+          </Pressable>
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
@@ -82,6 +124,11 @@ export function AttachmentRows({ files, onOpen, onRemove }: { files: Media[]; on
 const styles = StyleSheet.create({
   // video.detail-photo{background:#101010;object-fit:contain;border-radius:18px}
   video: { width: '100%', borderRadius: 18, overflow: 'hidden', backgroundColor: '#101010' },
+  videoCover: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: '#101010' },
+  // A big round ▶ on a dark glass circle: reads as «play» on any frame, light or dark.
+  playRound: { width: 68, height: 68, borderRadius: 34, backgroundColor: 'rgba(16,16,16,0.55)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center', paddingLeft: 4 },
+  videoLength: { position: 'absolute', right: 12, bottom: 12, backgroundColor: 'rgba(16,16,16,0.62)', borderRadius: 9, paddingVertical: 4, paddingHorizontal: 8 },
+  videoLengthText: { color: '#fff', fontSize: 13, lineHeight: 17 },
   // .attachment-list{margin:14px 0;border:1px solid var(--line);border-radius:16px;background:var(--card)}
   list: { marginVertical: 14, borderWidth: 1, borderColor: C.line, borderRadius: 16, backgroundColor: C.card, overflow: 'hidden' },
   // .attachment-row{min-height:62px;padding:8px 11px;gap:10px}

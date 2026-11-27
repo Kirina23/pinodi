@@ -2,6 +2,8 @@
 // Used by the board card, the long-press preview, the share picture and the editor preview.
 import { useMemo } from 'react';
 import { Platform, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
+import { getLang } from '../i18n';
+import { upperTr } from '../i18n/format';
 import { fitCardText } from '../model/textFit';
 import { AVENIR, AVENIR_WEIGHT, C } from '../theme/tokens';
 import { T } from './ui';
@@ -14,13 +16,13 @@ export function CardText({ text, width, height, done, min, max, style, testID }:
       ellipsizeMode="tail"
       // Safety net on iPhone: if our estimate was a bit narrow, iOS shrinks a little instead of cutting.
       adjustsFontSizeToFit={Platform.OS === 'ios'}
-      minimumFontScale={0.85}
+      minimumFontScale={0.94}
       maxFontSizeMultiplier={1}
       style={[styles.caps, { fontSize: fit.fontSize, lineHeight: fit.lineHeight, letterSpacing: fit.letterSpacing, maxWidth: width }, done && styles.done, style]}
       testID={testID}
       accessibilityLabel={text}
     >
-      {fit.text}
+      {getLang() === 'tr' ? upperTr(fit.text) : fit.text}
     </T>
   );
 }

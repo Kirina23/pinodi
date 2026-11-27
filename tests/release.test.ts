@@ -34,8 +34,46 @@ test('iPhone + iPad, scene life cycle, no encryption export', () => {
   assert.ok(plist.includes('UIApplicationSceneManifest'));
   assert.ok(/ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/.test(plist));
 });
+const IOS_LANGS = ['en', 'ru', 'es', 'pt', 'fr', 'de', 'it', 'ja', 'ko', 'zh-Hans', 'zh-Hant', 'tr'];
+test('№24: 12 languages on iPhone: Info.plist, app.json, lproj files and the Xcode project agree', () => {
+  const loc = plist.match(/<key>CFBundleLocalizations<\/key>\s*<array>([\s\S]*?)<\/array>/)![1];
+  assert.deepEqual(Array.from(loc.matchAll(/<string>([^<]+)<\/string>/g)).map((m) => m[1]), IOS_LANGS);
+  assert.ok(/<key>CFBundleDevelopmentRegion<\/key>\s*<string>en<\/string>/.test(plist), 'English is the main language');
+  assert.deepEqual(Object.keys(app.locales), IOS_LANGS);
+  const pbx = readFileSync('ios/Snapdo.xcodeproj/project.pbxproj', 'utf8');
+  const keys = ['CFBundleDisplayName', 'NSCameraUsageDescription', 'NSPhotoLibraryUsageDescription', 'NSPhotoLibraryAddUsageDescription', 'NSCalendarsFullAccessUsageDescription', 'NSCalendarsUsageDescription'];
+  const ids = new Set<string>();
+  for (const l of IOS_LANGS) {
+    const strings = readFileSync(`ios/Snapdo/Supporting/${l}.lproj/InfoPlist.strings`, 'utf8');
+    for (const k of keys) assert.ok(new RegExp(`^"${k}" = ".+";$`, 'm').test(strings), `${l}: ${k}`);
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(`locales/${l}.json`, 'utf8')).ios), keys, `locales/${l}.json`);
+    const ref = pbx.match(new RegExp(`([0-9A-F]{24}) /\\* InfoPlist.strings \\*/ = {isa = PBXFileReference;[^}]*path = "${l}.lproj/InfoPlist.strings"`));
+    assert.ok(ref, `pbxproj file ref for ${l}`);
+    ids.add(ref![1]);
+    assert.ok(new RegExp(`isa = PBXBuildFile; fileRef = ${ref![1]}`).test(pbx), `pbxproj build file for ${l}`);
+    assert.ok(new RegExp(`knownRegions = \\([^)]*\\b"?${l}"?,`).test(pbx), `knownRegions: ${l}`);
+  }
+  assert.equal(ids.size, IOS_LANGS.length);
+  // Every object id in the project is unique.
+  const defs = Array.from(pbx.matchAll(/^\t\t([0-9A-F]{24}) .*= \{/gm)).map((m) => m[1]);
+  assert.equal(new Set(defs).size, defs.length, 'duplicate ids in project.pbxproj');
+});
 test('every permission has a usage text', () => {
   for (const k of ['NSCameraUsageDescription', 'NSPhotoLibraryUsageDescription', 'NSPhotoLibraryAddUsageDescription']) assert.ok(plist.includes(k), k);
+});
+test('calendar: full-access texts in both languages, the native module is a dependency, no Google sign-in', () => {
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+  assert.ok(pkg.dependencies['expo-calendar'], 'expo-calendar in dependencies (autolinked by pod install)');
+  for (const key of ['NSCalendarsFullAccessUsageDescription', 'NSCalendarsUsageDescription']) {
+    assert.ok(plist.includes(`<key>${key}</key>`), `Info.plist: ${key}`);
+    assert.ok(app.ios.infoPlist[key], `app.json: ${key}`);
+    for (const lang of IOS_LANGS) {
+      const strings = readFileSync(`ios/Snapdo/Supporting/${lang}.lproj/InfoPlist.strings`, 'utf8');
+      assert.ok(new RegExp(`"${key}" = "[^"]*Pinodi`).test(strings), `${lang}.lproj: ${key}`);
+    }
+  }
+  const native = readFileSync('src/calendar/calendar.ts', 'utf8');
+  assert.ok(!/google|oauth/i.test(native.replace(/^\/\/.*$/gm, '')), 'calendar works through the iPhone calendar only');
 });
 test('secrets are git-ignored', () => {
   for (const k of ['*.p8', '*.p12', '*.pem', 'credentials.json', 'node_modules/', 'ios/Pods/']) assert.ok(gitignore.includes(k), k);
@@ -89,7 +127,7 @@ test('the app is called Pinodi on the home screen and in every user-visible text
   assert.ok(/<key>CFBundleDisplayName<\/key>\s*<string>Pinodi<\/string>/.test(plist));
   assert.ok(/<key>CFBundleName<\/key>\s*<string>Pinodi<\/string>/.test(plist));
   const oldNames = /Snapdo|Pushpin/;
-  for (const l of ['en', 'ru']) {
+  for (const l of IOS_LANGS) {
     const strings = readFileSync(`ios/Snapdo/Supporting/${l}.lproj/InfoPlist.strings`, 'utf8');
     assert.ok(strings.includes('"CFBundleDisplayName" = "Pinodi";') && !oldNames.test(strings), `${l} InfoPlist.strings`);
     assert.ok(!oldNames.test(readFileSync(`locales/${l}.json`, 'utf8')), `locales/${l}.json`);

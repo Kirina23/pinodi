@@ -1,8 +1,9 @@
 // Business rules from the prototype, as pure functions (covered by tests/logic.test.ts).
-import { FREE_CARD_LIMIT, PRO_CARD_LIMIT } from './constants';
+import { FREE_CARD_LIMIT, FREE_DOC_LIMIT, PRO_CARD_LIMIT } from './constants';
 import { addDays, iso, isValidISO, monday, monthTitle, noon, parseISO, shortDate, weekRange, fileCount } from '../i18n/format';
 import { t, type Lang } from '../i18n';
-import type { AppData, CardSize, ListFilter, Media, Period, Settings, Task } from './types';
+import { isCJK } from '../i18n/langs';
+import type { AppData, CalendarLink, CalendarSettings, CardSize, ListFilter, Media, Period, Settings, Task } from './types';
 
 export function uid() {
   const g = globalThis as { crypto?: { randomUUID?: () => string } };
@@ -43,6 +44,34 @@ export function shiftAnchor(period: Period, anchor: Date, n: number) {
 export function dateLabel(value: string, _today: Date, lang: Lang) {
   if (!value) return '';
   return shortDate(parseISO(value), lang);
+}
+
+/** "14:30" on a 24-hour clock is how the time is kept. */
+export function isValidTime(v: unknown): v is string {
+  return typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+}
+
+/** "14:30" (ru) / "2:30 PM" (en). */
+export function timeLabel(value: string, lang: Lang) {
+  if (!isValidTime(value)) return '';
+  if (lang !== 'en') return value;
+  const [h, m] = value.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** "27 нояб. 14:30" / "Nov 27, 2:30 PM" / "27 нояб." */
+export function whenLabel(task: Pick<Task, 'due' | 'time'>, today: Date, lang: Lang) {
+  if (!task.due) return '';
+  const d = dateLabel(task.due, today, lang);
+  const time = task.time ? timeLabel(task.time, lang) : '';
+  return time ? (lang === 'ru' || isCJK(lang) ? `${d} ${time}` : `${d}, ${time}`) : d;
+}
+
+/** The time offered when the person taps "Добавить время": for today the next full hour, otherwise 9:00. */
+export function defaultTime(due: string, now: Date) {
+  if (due !== iso(now)) return '09:00';
+  const h = Math.min(23, now.getHours() + 1);
+  return `${String(h).padStart(2, '0')}:00`;
 }
 
 /** The date offered when the person taps "Выбрать дату": today, or the first day of the period being viewed. New tasks have no date. */
@@ -118,6 +147,21 @@ export function addBlockReason(data: AppData, n: number, pro: boolean): LimitRea
   return null;
 }
 
+/** Documents among these files: anything that is not a photo or a video (PDF, Word, tables…). */
+export function docsIn(files: Media[]) {
+  return files.filter((f) => f.kind === 'file').length;
+}
+
+/** Documents in own open tasks (examples and done tasks don't count, like cards). Free: up to 3. */
+export function docCount(data: AppData, exceptTaskId?: string) {
+  return data.tasks.filter((x) => !x.demo && !x.done && x.id !== exceptTaskId).reduce((n, x) => n + docsIn(allFiles(x)), 0);
+}
+
+/** Adding `n` more documents needs Pro when it would go past the free 3. */
+export function docsBlocked(data: AppData, n: number, pro: boolean) {
+  return !pro && n > 0 && docCount(data) + n > FREE_DOC_LIMIT;
+}
+
 /** Bringing a done task back makes it active again, so it must fit in the free limit. */
 export function restoreBlocked(data: AppData, task: Task, pro: boolean) {
   return task.done && !task.demo && !pro && activeCount(data) >= FREE_CARD_LIMIT;
@@ -145,7 +189,7 @@ export function fileKindLabel(f: Media, lang: Lang) {
 /** Second line on a card: "Сегодня · 3 файла". */
 export function cardSubtitle(task: Task, today: Date, lang: Lang) {
   const n = allFiles(task).length;
-  const parts = [task.due ? dateLabel(task.due, today, lang) : '', n > 1 || (!task.cover && n) ? fileCount(n, lang) : ''];
+  const parts = [whenLabel(task, today, lang), n > 1 || (!task.cover && n) ? fileCount(n, lang) : ''];
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -210,6 +254,7 @@ export function normaliseData(raw: unknown): AppData | null {
       title: String(x.title ?? ''),
       note: String(x.note ?? ''),
       due: isValidISO(x.due) ? x.due : '',
+      ...(isValidISO(x.due) && isValidTime(x.time) ? { time: x.time } : null),
       listId: typeof x.listId === 'string' && lists.some((l) => l.id === x.listId) ? x.listId : '',
       done: x.done === true,
       size: clamp(Number(x.size) || 0, 0, 3) as CardSize,
@@ -224,14 +269,27 @@ export function normaliseData(raw: unknown): AppData | null {
   const settings: Settings = {
     proCache: s.proCache === true,
     allTitle: typeof s.allTitle === 'string' && s.allTitle.trim() ? s.allTitle.trim().slice(0, 50) : undefined,
-    notify: n ? { today: n.today !== false, nudge: n.nudge !== false, weekly: n.weekly === true, hour: clamp(Math.round(Number(n.hour)) || 9, 0, 23) } : undefined,
+    notify: n ? { today: n.today !== false, nudge: n.nudge !== false, weekly: n.weekly === true, atTime: n.atTime !== false, hour: clamp(Math.round(Number(n.hour)) || 9, 0, 23) } : undefined,
     notifyAsked: s.notifyAsked === true || undefined,
     firstOpenAt: time(s.firstOpenAt),
     offerStartedAt: time(s.offerStartedAt),
     demoHintHidden: s.demoHintHidden === true || undefined,
+    calendar: normaliseCalendar(s.calendar),
   };
   for (const k of Object.keys(settings) as (keyof Settings)[]) if (settings[k] === undefined) delete settings[k];
   return { version: 1, lists, tasks, settings };
+}
+
+function normaliseCalendar(raw: unknown): CalendarSettings | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const c = raw as Record<string, unknown>;
+  const links: Record<string, CalendarLink> = {};
+  const l = c.links && typeof c.links === 'object' ? (c.links as Record<string, unknown>) : {};
+  for (const [taskId, v] of Object.entries(l)) {
+    const x = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+    if (typeof x.eventId === 'string' && x.eventId) links[taskId] = { eventId: x.eventId, calendarId: typeof x.calendarId === 'string' ? x.calendarId : '', sig: typeof x.sig === 'string' ? x.sig : '' };
+  }
+  return { on: c.on === true, calendarId: typeof c.calendarId === 'string' ? c.calendarId : '', links };
 }
 
 /** All media uris a task set references (for cleaning up deleted files). */

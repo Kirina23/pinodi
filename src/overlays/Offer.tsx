@@ -7,8 +7,8 @@ import { ActivityIndicator, Animated, Easing, Linking, ScrollView, StyleSheet, V
 import { Shine } from '../components/Shine';
 import { Btn, IconButton, T, Tap, serif } from '../components/ui';
 import { useScreen } from '../hooks/useScreen';
-import { t } from '../i18n';
-import { countdown } from '../i18n/format';
+import { getLang, t } from '../i18n';
+import { countdown, upperTr } from '../i18n/format';
 import { discountPercent, offerLeft } from '../model/offer';
 import { PRIVACY_URL, PRODUCT_IDS, PRODUCT_YEARLY, PRODUCT_YEARLY_OFFER, TERMS_URL } from '../purchases/config';
 import { activeIds, buy, loadProducts, restore, type Product } from '../purchases/store';
@@ -16,6 +16,9 @@ import { ProHero } from '../sheets/ProSheet';
 import { useApp } from '../state/AppState';
 import { useUI } from '../state/UI';
 import { C } from '../theme/tokens';
+
+
+const caps = (s: string) => (getLang() === 'tr' ? upperTr(s) : s);
 
 /** Re-renders every second while `on`. */
 export function useNow(on: boolean) {
@@ -133,7 +136,7 @@ function OfferScreen() {
           </T>
           <T style={styles.text}>{t('offerText')}</T>
 
-          <T style={styles.ends}>{over ? t('offerOver') : t('offerEnds')}</T>
+          <T style={styles.ends}>{caps(over ? t('offerOver') : t('offerEnds'))}</T>
           <View style={styles.timer} accessible accessibilityLabel={`${t('offerEnds')} ${countdown(left)}`} testID="offer-timer">
             <View style={styles.digits}>
               <T style={styles.digitText} maxFontSizeMultiplier={1}>

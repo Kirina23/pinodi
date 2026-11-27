@@ -12,8 +12,8 @@ import { Shine } from '../components/Shine';
 import { Btn, IconButton, T, Tap, serif } from '../components/ui';
 import { dayCount } from '../i18n/format';
 import { getLang, t } from '../i18n';
-import { FREE_CARD_LIMIT } from '../model/constants';
-import { activeCount } from '../model/logic';
+import { FREE_CARD_LIMIT, FREE_DOC_LIMIT } from '../model/constants';
+import { activeCount, docCount } from '../model/logic';
 import { MANAGE_URL, PLAN_IDS, PRIVACY_URL, PRODUCT_IDS, PRODUCT_MONTHLY, PRODUCT_YEARLY, TERMS_URL } from '../purchases/config';
 import { activeIds, buy, environment, loadProducts, restore, type Product } from '../purchases/store';
 import { useScreen } from '../hooks/useScreen';
@@ -51,16 +51,18 @@ export function ProSheet({ reason }: { reason: ProReason }) {
     environment().then(setEnv).catch(() => setEnv('unknown'));
   }, [app.pro, load]);
 
-  const heading = app.pro ? t('proHeadActive') : reason === 'storage' ? t('proHeadStorage') : reason === 'limit' ? t('proHeadLimit') : reason === 'video' ? t('proHeadVideo') : t('proHeadInfo');
+  const heading = app.pro ? t('proHeadActive') : reason === 'storage' ? t('proHeadStorage') : reason === 'limit' ? t('proHeadLimit') : reason === 'video' ? t('proHeadVideo') : reason === 'docs' ? t('proHeadDocs') : t('proHeadInfo');
   const copy = app.pro
     ? t('proCopyActive')
     : reason === 'video'
       ? t('proCopyVideo')
+      : reason === 'docs'
+        ? t('proCopyDocs', { limit: FREE_DOC_LIMIT, n: docCount(app.data) })
       : reason === 'storage'
         ? t('proCopyStorage')
         : reason === 'limit'
           ? t('proCopyLimit', { limit: FREE_CARD_LIMIT, n: activeCount(app.data) })
-          : t('proCopyInfo', { limit: FREE_CARD_LIMIT });
+          : t('proCopyInfo', { limit: FREE_CARD_LIMIT, docs: FREE_DOC_LIMIT });
 
   const yearly = products?.find((p) => p.id === PRODUCT_YEARLY);
   const monthly = products?.find((p) => p.id === PRODUCT_MONTHLY);
@@ -101,6 +103,7 @@ export function ProSheet({ reason }: { reason: ProReason }) {
   const used = activeCount(app.data);
   const features: [IconName, string, string][] = [
     ['infinity', t('proUnlimited'), app.pro ? '' : t('proUsage', { n: used, limit: FREE_CARD_LIMIT })],
+    ['file', t('proDocs'), app.pro ? t('proDocsNote') : t('proUsage', { n: Math.min(docCount(app.data), FREE_DOC_LIMIT), limit: FREE_DOC_LIMIT })],
     ['video', t('proVideo'), t('proVideoNote')],
     // Snapdo has no ads in the free version either: this is a promise, not a difference.
     ['noAds', t('proNoAds'), t('proNoAdsNote')],

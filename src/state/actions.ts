@@ -1,25 +1,19 @@
 // Flows that touch both the plan and the screen: add, pick files, complete, delete.
-import * as Haptics from 'expo-haptics';
-import { Linking, Platform } from 'react-native';
+import { haptic } from './haptic';
+import { Linking } from 'react-native';
 import { t } from '../i18n';
 import { MAX_PICK } from '../model/constants';
-import { addBlockReason, bundleFiles, dueOutside, restoreBlocked } from '../model/logic';
+import { addBlockReason, allFiles, bundleFiles, docsBlocked, docsIn, dueOutside, restoreBlocked } from '../model/logic';
 import type { Media, Task } from '../model/types';
 import { importAsset } from '../storage/media';
 import { pick, type PickKind } from '../storage/pickers';
 import { useApp } from './AppState';
 import { useUI, type SheetRoute } from './UI';
+import { animateLayout } from './motion';
 
 const COMPLETE_DELAY = 1000; // check → card fades (0.65 s + 0.3 s) → leaves the board
 
-export function haptic(kind: 'light' | 'medium' | 'success' | 'select' = 'light') {
-  if (Platform.OS === 'web') return;
-  try {
-    if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    else if (kind === 'select') Haptics.selectionAsync();
-    else Haptics.impactAsync(kind === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light);
-  } catch {}
-}
+export { haptic } from './haptic';
 
 export function useActions() {
   const app = useApp();
@@ -30,6 +24,15 @@ export function useActions() {
     const reason = addBlockReason(app.data, n, app.pro);
     if (reason) {
       ui.openSheet({ name: 'pro', reason });
+      return false;
+    }
+    return true;
+  };
+
+  /** Free: up to 3 documents in open tasks; more → the Pro sheet (Liza, 26.11.2026). */
+  const requireDocs = (n: number) => {
+    if (docsBlocked(app.data, n, app.pro)) {
+      ui.openSheet({ name: 'pro', reason: 'docs' });
       return false;
     }
     return true;
@@ -65,6 +68,7 @@ export function useActions() {
       ui.openSheet({ name: 'pro', reason: 'video' });
       return;
     }
+    if (!requireDocs(assets.filter((a) => a.kind === 'file').length)) return;
     if (assets.length > MAX_PICK) {
       ui.toast(t('max40'));
       return;
@@ -118,10 +122,13 @@ export function useActions() {
       ui.openSheet({ name: 'pro', reason: 'limit' });
       return;
     }
+    // A done task with documents comes back with them: they must fit in the free 3 too.
+    if (task.done && !task.demo && !requireDocs(docsIn(allFiles(task)))) return;
     const before = task.done;
     haptic(before ? 'light' : 'success');
     ui.setCompleting(id, true);
     setTimeout(() => {
+      animateLayout();
       app.updateTask(id, { done: !before });
       ui.setCompleting(id, false);
       done?.();
@@ -130,9 +137,21 @@ export function useActions() {
   };
 
   const deleteTask = (id: string) => {
+    haptic('warning');
+    animateLayout();
     const undo = app.deleteTask(id);
     ui.closeAll();
-    ui.toast(t('taskDeleted'), { label: t('bringBack'), run: undo });
+    ui.toast(t('taskDeleted'), { label: t('bringBack'), run: () => { animateLayout(); undo(); } });
+  };
+
+  /** «Выполнено» → «Удалить все»: every done task goes, with «Вернуть» in the toast. */
+  const clearDone = () => {
+    const n = app.data.tasks.filter((x) => x.done).length;
+    if (!n) return;
+    haptic('warning');
+    animateLayout();
+    const undo = app.clearDone();
+    ui.toast(t('doneCleared', { n }), { label: t('bringBack'), run: () => { animateLayout(); undo(); } });
   };
 
   const shareTasks = (items: Task[], title: string, back?: SheetRoute) => {
@@ -143,5 +162,5 @@ export function useActions() {
     ui.openSheet({ name: 'share', ids: items.map((x) => x.id), title, back });
   };
 
-  return { requireSpace, openAdd, pickFiles, newFiles, showSaved, openTask, toggleDone, deleteTask, shareTasks };
+  return { requireSpace, requireDocs, openAdd, pickFiles, newFiles, showSaved, openTask, toggleDone, deleteTask, clearDone, shareTasks };
 }

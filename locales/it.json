@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Pinodi",
+    "NSCameraUsageDescription": "Pinodi usa la fotocamera per scattare la foto di un’attività.",
+    "NSPhotoLibraryUsageDescription": "Pinodi ti permette di scegliere foto e video per le tue attività.",
+    "NSPhotoLibraryAddUsageDescription": "Pinodi salva le immagini dei tuoi piani in Foto quando scegli Salva immagine.",
+    "NSCalendarsFullAccessUsageDescription": "Pinodi aggiunge le attività con una data al calendario che scegli e tiene aggiornati quegli eventi.",
+    "NSCalendarsUsageDescription": "Pinodi aggiunge le attività con una data al calendario che scegli e tiene aggiornati quegli eventi."
+  }
+}

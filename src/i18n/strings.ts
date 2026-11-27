@@ -1,7 +1,7 @@
 // Every UI string, in Russian (from the prototype) and English.
 // A test (tests/i18n.test.ts) checks that both languages have every key and that
 // no English words leak into the Russian UI.
-export type Lang = 'ru' | 'en';
+export type { Lang } from './langs';
 type S = { ru: string; en: string };
 
 export const STRINGS = {
@@ -240,7 +240,7 @@ export const STRINGS = {
   proCopyVideo: { ru: 'Добавляй ролики к задачам и смотри их прямо в приложении. Видеозадачи доступны в Pro.', en: 'Add clips to tasks and watch them right in the app. Video tasks are part of Pro.' },
   proCopyStorage: { ru: 'Сохрани нужные файлы и удали лишние карточки, чтобы добавить новые.', en: 'Save the files you need and delete cards you don’t, to add new ones.' },
   proCopyLimit: { ru: 'Бесплатно — {limit} активных карточек. Сейчас: {n}. Выполненные задачи и примеры не занимают место.', en: 'Free: {limit} active cards. Now: {n}. Completed tasks and examples don’t count.' },
-  proCopyActive: { ru: 'Pro включён: безлимит карточек и видеозадачи. Спасибо!', en: 'Pro is on: unlimited cards and video tasks. Thank you!' },
+  proCopyActive: { ru: 'Pro включён: безлимит карточек и документов, видеозадачи. Спасибо!', en: 'Pro is on: unlimited cards and documents, video tasks. Thank you!' },
   proUnlimited: { ru: 'Безлимит карточек', en: 'Unlimited cards' },
   proVideo: { ru: 'Видеозадачи', en: 'Video tasks' },
   proPreviewVideo: { ru: 'Посмотреть видеозадачу', en: 'See a video task' },
@@ -274,7 +274,7 @@ export const STRINGS = {
   proBadgeLabel: { ru: 'Pinodi Pro включён', en: 'Pinodi Pro is on' },
   upgradeHint: { ru: 'Pinodi Pro: планы на месяц и на год', en: 'Pinodi Pro: monthly and yearly plans' },
   proHeadInfo: { ru: 'Без ограничений', en: 'No limits' },
-  proCopyInfo: { ru: 'Бесплатно — {limit} активных карточек. С Pro — сколько нужно, и видео прямо в задачах.', en: 'Free: {limit} active cards. With Pro, as many as you need, plus videos right in your tasks.' },
+  proCopyInfo: { ru: 'Бесплатно — {limit} активных карточек и {docs} документа. С Pro — сколько нужно, и видео прямо в задачах.', en: 'Free: {limit} active cards and {docs} documents. With Pro, as many as you need, plus videos right in your tasks.' },
   proHeroCard: { ru: 'Мои планы', en: 'My plans' },
   proHeadActive: { ru: 'Pro включён', en: 'Pro is on' },
   proVideoNote: { ru: 'Ролики прямо в карточке', en: 'Clips right inside a card' },
@@ -298,7 +298,7 @@ export const STRINGS = {
   // ── Viewer
   closePhoto: { ru: 'Закрыть фото', en: 'Close photo' },
   sharePhoto: { ru: 'Поделиться фото', en: 'Share photo' },
-  viewerHint: { ru: 'Два пальца — масштаб. Двойное нажатие — приблизить.', en: 'Pinch to zoom. Double-tap to zoom in.' },
+  viewerHint: { ru: 'Два пальца — масштаб. Двойное нажатие — приблизить. Одно — убрать кнопки.', en: 'Pinch to zoom. Double-tap to zoom in. Tap to hide the buttons.' },
   zoomOut: { ru: 'Уменьшить фото', en: 'Zoom out' },
   zoomIn: { ru: 'Увеличить фото', en: 'Zoom in' },
   resetZoom: { ru: 'Сбросить масштаб', en: 'Reset zoom' },
@@ -324,6 +324,62 @@ export const STRINGS = {
   // ── Permissions
   cameraDenied: { ru: 'Нет доступа к камере. Разреши его в Настройках.', en: 'No camera access. Allow it in Settings.' },
   openSettings: { ru: 'Настройки', en: 'Settings' },
+
+  // ── №21: done tasks, video, renaming in place
+  taskIsDone: { ru: 'Задача выполнена', en: 'This task is done' },
+  restoreToTasks: { ru: 'Вернуть в задачи', en: 'Back to tasks' },
+  deleteShort: { ru: 'Удалить', en: 'Delete' },
+  clearDone: { ru: 'Удалить все', en: 'Delete all' },
+  clearDoneLabel: { ru: 'Удалить все выполненные задачи', en: 'Delete all done tasks' },
+  doneCount: { ru: 'Выполнено: {n}', en: 'Done: {n}' },
+  doneCleared: { ru: 'Удалено выполненных: {n}', en: 'Done tasks deleted: {n}' },
+  playVideo: { ru: 'Смотреть видео', en: 'Play video' },
+  renameByDoubleTap: { ru: 'Нажми дважды, чтобы переименовать', en: 'Double-tap to rename' },
+  boardNameInput: { ru: 'Название доски', en: 'Board name' },
+
+  previewZoomHint: { ru: 'Двумя пальцами — увеличить на весь экран', en: 'Pinch to zoom to full screen' },
+
+  // ── №22: documents in the free version (up to 3), photos you can zoom and scroll
+  proHeadDocs: { ru: 'Больше документов', en: 'More documents' },
+  proCopyDocs: {
+    ru: 'Бесплатно — до {limit} документов (PDF, Word и другие файлы) в задачах. Сейчас: {n}. С Pro — сколько нужно. Выполненные задачи не считаются.',
+    en: 'Free: up to {limit} documents (PDF, Word and other files) in tasks. Now: {n}. With Pro, as many as you need. Completed tasks don’t count.',
+  },
+  proDocs: { ru: 'Документы без ограничений', en: 'Unlimited documents' },
+  proDocsNote: { ru: 'PDF, Word и другие файлы', en: 'PDF, Word and other files' },
+  filesHintFree: { ru: 'Фото, документы (без Pro — до {limit})', en: 'Photos, documents (up to {limit} without Pro)' },
+  photoScrollHint: { ru: 'Фото длинное — листай его вниз. Двумя пальцами — на весь экран', en: 'A long photo — scroll it down. Pinch for full screen' },
+
+  // ── №21: time of a task
+  timeLabel: { ru: 'Время', en: 'Time' },
+  addTime: { ru: 'Добавить время', en: 'Add time' },
+  removeTime: { ru: 'Убрать время', en: 'Remove time' },
+  taskTime: { ru: 'Время задачи', en: 'Task time' },
+  nTimeBody: { ru: 'Время задачи — {time}', en: 'Due at {time}' },
+  notifyAtTime: { ru: 'Во время задачи', en: 'At the task’s time' },
+  notifyAtTimeNote: { ru: 'Если у задачи есть время — ровно тогда', en: 'If a task has a time — right then' },
+
+  // ── №21: calendar (one way: Pinodi → the iPhone calendar)
+  calendar: { ru: 'Календарь', en: 'Calendar' },
+  calIntro: {
+    ru: 'Задачи с датой появятся в календаре iPhone. Поменяешь дату или время здесь — событие тоже изменится. Выполненные и удалённые задачи из календаря уберутся.',
+    en: 'Tasks with a date appear in your iPhone calendar. Change the date or time here and the event changes too. Done and deleted tasks are removed from the calendar.',
+  },
+  calSwitch: { ru: 'Задачи в календаре', en: 'Tasks in Calendar' },
+  calSwitchNote: { ru: 'Из Pinodi в календарь', en: 'From Pinodi to your calendar' },
+  calWhich: { ru: 'В какой календарь', en: 'Which calendar' },
+  calDefault: { ru: 'основной', en: 'default' },
+  calGoogle: {
+    ru: 'Google-календарь: добавь аккаунт Google в Настройках iPhone → Приложения → Календарь → Учётные записи — и он появится в этом списке.',
+    en: 'Google Calendar: add your Google account in iPhone Settings → Apps → Calendar → Calendar Accounts, and it shows up in this list.',
+  },
+  calDenied: { ru: 'Нет доступа к календарю. Разреши его в Настройках iPhone.', en: 'No calendar access. Allow it in iPhone Settings.' },
+  calNone: { ru: 'На iPhone нет календаря, куда можно добавлять события.', en: 'There is no calendar on this iPhone that events can be added to.' },
+  calSynced: { ru: 'Сейчас в календаре: {tasks}', en: 'In the calendar now: {tasks}' },
+  calOn: { ru: 'Задачи с датой будут в календаре', en: 'Tasks with a date will be in your calendar' },
+  calOff: { ru: 'Задачи Pinodi убраны из календаря', en: 'Pinodi tasks removed from the calendar' },
+  calUntitled: { ru: 'Задача с фото', en: 'Photo task' },
+  calHowTime: { ru: 'С временем — событие на 30 минут, без времени — на весь день.', en: 'With a time — a 30-minute event; without — an all-day event.' },
 
   // ── Demo tasks
   demoBrand: { ru: 'Оформить рабочее место', en: 'Set up my desk' },

@@ -9,6 +9,7 @@ import { collectGarbage } from '../storage/media';
 import { loadRaw, saveRaw } from '../storage/persist';
 import { DEMO_PRO_ENABLED, PRODUCT_IDS } from '../purchases/config';
 import { activeIds, onEntitlements } from '../purchases/store';
+import { animateLayout } from './motion';
 
 interface AppState {
   ready: boolean;
@@ -25,6 +26,8 @@ interface AppState {
   renameList(id: string, name: string): void;
   deleteList(id: string): () => void;
   clearExamples(): () => void;
+  /** Deletes every done task; returns «undo» (they come back where they were). */
+  clearDone(): () => void;
   /** Change app settings (main board name, reminders, offer…). */
   updateSettings(patch: Partial<Settings>): void;
 }
@@ -113,7 +116,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       saveFailed,
       pro,
       setPro,
-      addTasks: (tasks) => update((d) => ({ ...d, tasks: [...tasks, ...d.tasks] })),
+      addTasks: (tasks) => {
+        animateLayout();
+        update((d) => ({ ...d, tasks: [...tasks, ...d.tasks] }));
+      },
       updateTask: (id, patch) => update((d) => ({ ...d, tasks: d.tasks.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
       deleteTask: (id) => {
         const d0 = dataRef.current;
@@ -152,6 +158,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           });
       },
       updateSettings: (patch) => update((d) => ({ ...d, settings: { ...d.settings, ...patch } })),
+      clearDone: () => {
+        const before = dataRef.current.tasks;
+        const gone = new Set(before.filter((x) => x.done).map((x) => x.id));
+        if (!gone.size) return () => {};
+        update((d) => ({ ...d, tasks: d.tasks.filter((x) => !gone.has(x.id)) }));
+        return () =>
+          update((d) => {
+            const have = new Set(d.tasks.map((x) => x.id));
+            const known = new Set(before.map((x) => x.id));
+            const added = d.tasks.filter((x) => !known.has(x.id));
+            const back = before.filter((x) => have.has(x.id) || gone.has(x.id)).map((x) => d.tasks.find((y) => y.id === x.id) || x);
+            return { ...d, tasks: [...added, ...back] };
+          });
+      },
       clearExamples: () => {
         const before = dataRef.current.tasks;
         update((d) => ({ ...d, tasks: d.tasks.filter((x) => !x.demo) }));

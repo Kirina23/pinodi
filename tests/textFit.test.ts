@@ -1,5 +1,5 @@
 import { test, done, assert } from './_t';
-import { balanceLines, glueShortWords, unhang, countLines, fitCardText, lineWidth, textCardBox, wordWidth, wrapLines, TEXT_CARD, textCardBoxFor } from '../src/model/textFit';
+import { balanceLines, glueShortWords, unhang, countLines, fitCardText, lineWidth, textCardBox, wordWidth, wrapLines, TEXT_CARD, textCardBoxFor, wrapCJK, cjkLineWidth, hyphenate } from '../src/model/textFit';
 
 // iPhone 16 Pro, two columns: card 170.5 pt wide → sizes 0 / 1 / 2 and the wide card.
 const W = 170;
@@ -24,8 +24,10 @@ test('short text is big, longer text gets smaller (same card)', () => {
   const c = fitCardText('Забрать пальто из химчистки до пятницы и заодно купить подарок Ане на день рождения', box.width, box.height);
   assert.ok(a.fontSize > b.fontSize, `${a.fontSize} > ${b.fontSize}`);
   assert.ok(b.fontSize > c.fontSize, `${b.fontSize} > ${c.fontSize}`);
-  assert.ok(a.fits && b.fits && c.fits);
+  assert.ok(a.fits && b.fits);
+  // Never smaller than the minimum: a text too long for the card ends with «…» (whole text one tap away).
   assert.ok(c.fontSize >= TEXT_CARD.min);
+  assert.ok(c.fits || c.text.endsWith('…'));
 });
 test('a bigger card gives the same text a bigger font', () => {
   const text = 'Позвонить маме вечером';
@@ -114,10 +116,15 @@ test('no line ends with a short word (в, к, и, на…): it moves to the next
       assert.ok(!f.text.includes('\u00A0'), 'only normal spaces are drawn');
       // At the smallest size, showing all the text wins over this rule (rare: very long text on a small card).
       if (f.fontSize === TEXT_CARD.min) continue;
-      for (const line of f.text.split('\n').slice(0, -1)) {
+      const lines = f.text.split('\n');
+      const lineEm = (b.width * TEXT_CARD.slack) / f.fontSize;
+      lines.slice(0, -1).forEach((line, i) => {
         const last = line.split(' ').pop() || '';
+        // Unavoidable only when the short word and the next word together are wider than a line.
+        const next = (lines[i + 1] || '').split(' ')[0];
+        if (lineWidth(`${last} ${next}`) > lineEm) return;
         assert.ok(Array.from(last).length > 2, `line «${line}» ends with a short word (${w}×${h})`);
-      }
+      });
     }
   }
 });
@@ -137,11 +144,111 @@ test('small cards (Duo closed with the side bar): short texts shown whole, not �
     assert.ok(b.top >= 44, 'still clear of the check at the top');
     assert.ok(b.bottom >= (date ? 28 : 16), 'clear of the date line');
   }
-  // A long text on such a small card: as many whole lines as there is room for (the rest is one tap away).
+  // A text too long for such a small card: whole words, never below 13 pt (№21), and never a lone «К…»
+  // at the end — «ЗАПИСАТЬСЯ…» (the rest is one tap away).
   const z = textCardBoxFor('Записаться к стоматологу на четверг', 133, 103, { date: true, layout: false });
-  assert.ok(fitCardText('Записаться к стоматологу на четверг', z.width, z.height).lines >= 2, 'at least two lines, not one cut line');
+  const zf = fitCardText('Записаться к стоматологу на четверг', z.width, z.height);
+  assert.ok(zf.fontSize >= TEXT_CARD.floor && zf.text.endsWith('…') && !/(^|\n)\S{1,2}…$/.test(zf.text), zf.text.replace(/\n/g, ' / '));
   // Normal cards keep the centred box.
   const n = textCardBoxFor('Хлеб и молоко', 171, 133, { date: false, layout: false });
   assert.equal(n.top, n.bottom);
+});
+test('№21: a long text never goes below 16 pt — it ends with «…» after a whole word, no «к…», no split word', () => {
+  const long = 'Список на выходные: убраться на балконе, разобрать зимние вещи, отвезти книги в библиотеку, купить лампочки и батарейки, позвонить бабушке, записать детей на плавание и не забыть про подарок Ане';
+  for (const [w, h] of [[W - 32, 133 - 88], [W - 32, 190 - 88], [140, 60]]) {
+    const f = fitCardText(long, w, h);
+    assert.ok(f.fontSize >= TEXT_CARD.min, `${w}×${h}: ${f.fontSize} pt`);
+    assert.ok(!f.fits && f.text.endsWith('…'));
+    const lineEm = (w * TEXT_CARD.slack) / f.fontSize;
+    for (const line of f.text.split('\n')) assert.ok(lineWidth(line) <= lineEm + 1e-9, `line fits: ${line}`);
+    const last = f.text.split('\n').pop()!.replace('…', '').split(' ').pop()!;
+    assert.ok(Array.from(last).length > 2, `no short word before «…» (${f.text.replace(/\n/g, ' / ')})`);
+  }
+});
+test('№21: a tiny card (Duo closed, 2 lines) never shows a lone «К…»: «ЗАПИСАТЬСЯ…»', () => {
+  const f = fitCardText('Записаться к стоматологу на четверг', 103, 33);
+  assert.ok(f.fontSize >= TEXT_CARD.floor, `${f.fontSize} pt`);
+  assert.ok(!/(^|\n)\S{1,2}…$/.test(f.text), f.text.replace(/\n/g, ' / '));
+  assert.ok(f.text.endsWith('…'));
+});
+test('№21: a short text on a small card goes down to 13 pt to stay whole («Записаться к…» never)', () => {
+  const f = fitCardText('Записаться к стоматологу на четверг', 118, 90);
+  assert.ok(f.fits, f.text);
+  assert.ok(f.fontSize >= TEXT_CARD.floor && f.fontSize < TEXT_CARD.min, `${f.fontSize} pt`);
+});
+test('№21: to keep «к», «из», «на» with the next word, a text may go 1–2 pt smaller, never below 14', () => {
+  for (const [text, h] of [['Записаться к стоматологу на четверг', 190 - 88], ['Забрать пальто из химчистки до пятницы и заодно купить подарок Ане на день рождения', 272 - 88]] as const) {
+    const f = fitCardText(text, W - 32, h);
+    assert.ok(f.fits && f.fontSize >= TEXT_CARD.glueMin, `${f.fontSize} pt`);
+    for (const line of f.text.split('\n').slice(0, -1)) {
+      const tail = line.split(' ').pop()!;
+      assert.ok(Array.from(tail).length > 2, `«${line}» ends with a short word`);
+    }
+  }
+});
+test('№24: Chinese and Japanese wrap by characters, not as one huge word', () => {
+  for (const text of ['周末去宜家买书架和台灯', '歯医者の予約を木曜日にする', '整理我的书桌，选好灯光，为新想法腾出空间。']) {
+    const f = fitCardText(text, W - 32, sizes.normal - 88);
+    assert.ok(f.fits, `${text}: ${f.text}`);
+    assert.ok(f.fontSize >= TEXT_CARD.min, `${text}: ${f.fontSize} pt`);
+    const lineEm = ((W - 32) * TEXT_CARD.slack) / f.fontSize;
+    for (const line of f.text.split('\n')) assert.ok(cjkLineWidth(line) <= lineEm + 1.05, `«${line}» too wide`);
+    assert.equal(f.text.replace(/\n/g, ''), text, 'nothing lost or added');
+  }
+});
+test('№24: a closing mark never starts a line, an opening one never ends it', () => {
+  const lines = wrapCJK('買う物：牛乳、パン、「卵」。', 4);
+  for (const l of lines.slice(1)) assert.ok(!/^[、。」：]/.test(l), `line starts with a mark: ${lines.join('|')}`);
+  for (const l of lines.slice(0, -1)) assert.ok(!/「$/.test(l), `line ends with 「: ${lines.join('|')}`);
+});
+test('№24: short katakana words stay whole (パン, not パ / ン)', () => {
+  for (const l of wrapCJK('牛乳とパンを買う', 3.5)) assert.ok(!/^ン/.test(l), l);
+  assert.ok(wrapCJK('インテリアのアイデア', 6).includes('インテリア'));
+});
+test('№24: Latin words inside Chinese stay whole', () => {
+  const lines = wrapCJK('给iPhone买充电器', 5);
+  assert.ok(lines.some((l) => l.includes('iPhone')), lines.join('|'));
+});
+test('№24: a long Chinese text ends with «…» at 16 pt', () => {
+  const text = '这周要做的事情很多：整理书桌，买新的台灯，给妈妈打电话，预约牙医，准备周五的会议资料，还要去超市买牛奶面包和鸡蛋，晚上记得浇花。';
+  const f = fitCardText(text, W - 32, sizes.small - 88);
+  assert.equal(f.fits, false);
+  assert.equal(f.fontSize, TEXT_CARD.min);
+  assert.ok(f.text.endsWith('…'), f.text);
+});
+test('№24: Korean keeps words whole (it has spaces)', () => {
+  const f = fitCardText('치과 예약하고 꽃에 물 주기', W - 32, sizes.normal - 88);
+  assert.ok(f.fits);
+  for (const w of ['치과', '예약하고']) assert.ok(f.text.split(/\s/).includes(w), f.text);
+});
+test('№24: a closing mark does not hang past the edge, the character before it moves down', () => {
+  const lines = wrapCJK('屋を片付ける。', 6);
+  assert.deepEqual(lines, ['屋を片付け', 'る。']);
+  const f = fitCardText('週末にIKEAで本棚と照明を買って、部屋を片付ける。', 138.5, 102);
+  const lineEm = (138.5 * TEXT_CARD.slack) / f.fontSize;
+  assert.ok(f.fits);
+  for (const l of f.text.split('\n')) assert.ok(cjkLineWidth(l) <= lineEm, `«${l}» wider than the line`);
+});
+test('№24: long German words are hyphenated at sensible places, never cut', () => {
+  const cases: [string, string[]][] = [
+    ['Geburtstagsgeschenk für Oma besorgen', ['Geburtstags-', 'geschenk']],
+    ['Weihnachtsgeschenke einpacken', ['Weihnachts-', 'geschenke']],
+    ['Donaudampfschifffahrtsgesellschaft', ['Donaudampf-', 'schifffahrts-', 'gesellschaft']],
+  ];
+  for (const [text, want] of cases) {
+    const b = textCardBoxFor(text, 170.5, 190, { date: false, layout: false });
+    const f = fitCardText(text, b.width, b.height);
+    assert.ok(f.fits && f.fontSize >= TEXT_CARD.min, `${text}: ${f.fontSize} pt`);
+    const lines = f.text.split('\n');
+    for (const w of want) assert.ok(lines.some((l) => l.startsWith(w) || l === w), `${text}: no line «${w}» in ${JSON.stringify(lines)}`);
+    assert.ok(!f.text.includes('…'));
+  }
+  // Just a little too wide: stays whole, no hyphen.
+  const st = fitCardText('Steuererklärung abschicken', 138.5, 102);
+  assert.equal(st.text, 'Steuererklärung\nabschicken');
+  // Never CH / CK / TZ split, never a part starting with Ь, never one or two letters alone.
+  const h = hyphenate('Rechtsschutzversicherungsgesellschaften Записаться', 7);
+  for (const part of h.split(' ')) assert.ok(Array.from(part.replace('-', '')).length >= 3, part);
+  assert.ok(!/C- H|C- K|T- Z|- Ь/i.test(h), h);
 });
 done('textFit.test.ts');

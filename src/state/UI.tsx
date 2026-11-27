@@ -5,7 +5,7 @@ import type { LimitReason } from '../model/logic';
 import { todayNoon } from '../model/logic';
 import type { ListFilter, Media, Period } from '../model/types';
 
-export type ProReason = 'info' | 'video' | Exclude<LimitReason, null>;
+export type ProReason = 'info' | 'video' | 'docs' | Exclude<LimitReason, null>;
 
 export interface EditorDraft {
   cover: Media | null;
@@ -25,6 +25,7 @@ export type SheetRoute = (
   | { name: 'period' }
   | { name: 'notify' }
   | { name: 'notifyAsk' }
+  | { name: 'calendar' }
   | { name: 'listForm'; id?: string }
   | { name: 'share'; ids: string[]; title: string }
   | { name: 'pro'; reason: ProReason }

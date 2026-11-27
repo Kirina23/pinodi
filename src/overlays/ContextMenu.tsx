@@ -1,11 +1,15 @@
 // Long press on a card → iOS-style preview: the whole photo, blurred background,
 // and a menu with the card's actions (complete, edit, share, size & order, delete).
+// Two fingers on the photo: it grows out of the preview over the whole screen, like a photo in
+// Apple's Photos, and can be moved anywhere; the menu steps aside and the screen goes dark.
+// Pinch back — the preview and the menu return (Liza, 27.11.2026).
 import { BlurView } from 'expo-blur';
-import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
+import { Image } from 'expo-image';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Icon, type IconName } from '../components/Icon';
 import { CardText } from '../components/CardText';
+import { ZoomLayer } from '../components/ZoomLayer';
 import { T, Tap } from '../components/ui';
 import { textCardBox } from '../model/textFit';
 import { useScreen } from '../hooks/useScreen';
@@ -27,11 +31,29 @@ export function ContextMenuHost() {
   const scr = useScreen();
   const lang = getLang();
   const a = useRef(new Animated.Value(0)).current;
+  // Zoom of the full-screen layer: JS-driven (set from the gesture), used for the dark backdrop and
+  // the corners; the menu fades on its own native value when zooming starts / ends.
+  const zoomV = useRef(new Animated.Value(1)).current;
+  const menuShown = useRef(new Animated.Value(1)).current;
+  const zoomedRef = useRef(false);
+  const [zoomed, setZoomed] = useState(false);
   const [shown, setShown] = useState<CtxMenuState | null>(ui.ctx);
+  const onZoom = (z: number) => {
+    zoomV.setValue(z);
+    const now = z > 1.03;
+    if (now === zoomedRef.current) return;
+    zoomedRef.current = now;
+    setZoomed(now);
+    Animated.timing(menuShown, { toValue: now ? 0 : 1, duration: 160, useNativeDriver: true }).start();
+  };
 
   useEffect(() => {
     if (ui.ctx) {
       setShown(ui.ctx);
+      setZoomed(false);
+      zoomedRef.current = false;
+      zoomV.setValue(1);
+      menuShown.setValue(1);
       a.setValue(0);
       Animated.timing(a, { toValue: 1, duration: 230, easing: Easing.out(Easing.back(1.2)), useNativeDriver: true }).start();
     } else if (shown) Animated.timing(a, { toValue: 0, duration: 150, useNativeDriver: true }).start(({ finished }) => finished && setShown(null));
@@ -72,9 +94,12 @@ export function ContextMenuHost() {
   const ratio = cover?.width && cover?.height ? cover.height / cover.width : shown.rect.height / shown.rect.width;
   let pw = maxW;
   let ph = pw * ratio;
+  // A very long picture (a document, a long screenshot) is not squeezed into a thin strip:
+  // full width, its top part; the whole of it is in the open task and full screen.
+  const long = !!cover && ratio > 2.5;
   if (ph > maxH) {
     ph = maxH;
-    pw = ph / ratio;
+    if (!long) pw = ph / ratio;
   }
   if (!cover) {
     // Text card: the card's own shape, a bit bigger than on the board.
@@ -97,30 +122,45 @@ export function ContextMenuHost() {
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(23,23,19,0.18)' }]} />
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel={t('close')} testID="ctx-backdrop" />
       </Animated.View>
-      <Animated.View style={[styles.preview, { left, top, width: pw, height: ph, opacity: a, transform: [{ scale }] }]}>
-        <Tap
-          style={StyleSheet.absoluteFill}
-          onPress={run(() => act.openTask(task.id))}
-          accessibilityLabel={t('openTask', { name })}
-          testID="ctx-preview"
-        >
-          {src ? (
-            <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" />
-          ) : cover?.kind === 'video' ? (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: '#22231f', alignItems: 'center', justifyContent: 'center' }]}>
-              <Icon name="play" size={30} color="rgba(255,255,255,0.86)" />
-            </View>
-          ) : (
-            <View style={styles.textPreview}>
-              <View style={[styles.textPreviewBox, { top: tbox.top, bottom: tbox.bottom }]}>
-                <CardText text={name} width={tbox.width} height={tbox.height} done={task.done} />
+      {src ? (
+        <>
+          {/* The screen goes dark as the photo grows, like opening it in Photos. */}
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.viewer, opacity: zoomV.interpolate({ inputRange: [1, 1.8], outputRange: [0, 0.96], extrapolate: 'clamp' }) }]} />
+          <ZoomLayer width={scr.width} height={scr.height} onZoom={onZoom} testID="ctx-zoom">
+            <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityElementsHidden importantForAccessibility="no" />
+            <Animated.View style={[styles.preview, { left, top, width: pw, height: ph, opacity: a, transform: [{ scale }] }]}>
+              <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: Animated.divide(20, zoomV) }]}>
+                <Tap style={StyleSheet.absoluteFill} onPress={run(() => act.openTask(task.id))} accessibilityLabel={t('openTask', { name })} accessibilityHint={t('previewZoomHint')} testID="ctx-preview">
+                  <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={long ? 'top' : 'center'} transition={120} accessibilityIgnoresInvertColors />
+                </Tap>
+              </Animated.View>
+            </Animated.View>
+          </ZoomLayer>
+        </>
+      ) : (
+        <Animated.View style={[styles.preview, { overflow: 'hidden', left, top, width: pw, height: ph, opacity: a, transform: [{ scale }] }]}>
+          <Tap style={StyleSheet.absoluteFill} onPress={run(() => act.openTask(task.id))} accessibilityLabel={t('openTask', { name })} testID="ctx-preview">
+            {cover?.kind === 'video' ? (
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: '#22231f', alignItems: 'center', justifyContent: 'center' }]}>
+                <Icon name="play" size={30} color="rgba(255,255,255,0.86)" />
               </View>
-              {sub ? <T style={styles.textSub}>{sub}</T> : null}
-            </View>
-          )}
-        </Tap>
-      </Animated.View>
-      <Animated.View style={[styles.menu, { left: menuLeft, top: top + ph + 14, opacity: a, transform: [{ scale }] }]} accessibilityRole="menu">
+            ) : (
+              <View style={styles.textPreview}>
+                <View style={[styles.textPreviewBox, { top: tbox.top, bottom: tbox.bottom }]}>
+                  <CardText text={name} width={tbox.width} height={tbox.height} done={task.done} />
+                </View>
+                {sub ? <T style={styles.textSub}>{sub}</T> : null}
+              </View>
+            )}
+          </Tap>
+        </Animated.View>
+      )}
+      <Animated.View
+        style={[styles.menu, { left: menuLeft, top: top + ph + 14, opacity: Animated.multiply(a, menuShown), transform: [{ scale }] }]}
+        pointerEvents={zoomed ? 'none' : 'auto'}
+        accessibilityRole="menu"
+        testID="ctx-actions"
+      >
         <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
         {items.map((it, i) => (
           <Tap key={it.testID} style={[styles.row, i > 0 && styles.sep]} onPress={it.onPress} accessibilityRole="menuitem" accessibilityLabel={it.label} testID={it.testID}>
@@ -134,7 +174,7 @@ export function ContextMenuHost() {
 }
 
 const styles = StyleSheet.create({
-  preview: { position: 'absolute', borderRadius: 20, overflow: 'hidden', backgroundColor: C.soft, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 30, shadowOffset: { width: 0, height: 14 } },
+  preview: { position: 'absolute', borderRadius: 20, backgroundColor: C.soft, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 30, shadowOffset: { width: 0, height: 14 } },
   textPreview: { flex: 1, backgroundColor: C.card },
   textPreviewBox: { position: 'absolute', left: 16, right: 16, alignItems: 'center', justifyContent: 'center' },
   textSub: { position: 'absolute', left: 16, right: 16, bottom: 13, textAlign: 'center', fontSize: 12, lineHeight: 15, color: C.muted },

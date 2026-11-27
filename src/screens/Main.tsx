@@ -3,7 +3,7 @@
 // iPhone Duo: like Apple's own apps there, the buttons move into one vertical bar on the right
 // (☰ · Share · Period at the top; Text · Photos · Camera · «+» at the bottom, under the thumb).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, LayoutAnimation, Platform, ScrollView, StyleSheet, View, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
 import { Icon, type IconName } from '../components/Icon';
 import { ProPill } from '../components/ProPill';
 import { countdown } from '../i18n/format';
@@ -18,6 +18,7 @@ import { allTitle, currentTasks, emptyKind, listCount, pageTitle, rangeText, tod
 import { useApp } from '../state/AppState';
 import { haptic, useActions } from '../state/actions';
 import { useUI } from '../state/UI';
+import { animateLayout } from '../state/motion';
 import { C } from '../theme/tokens';
 
 const GAP = 12;
@@ -38,7 +39,7 @@ function useSide() {
 }
 
 function animateNext() {
-  if (Platform.OS === 'ios') LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
+  animateLayout(240);
 }
 
 export function Main() {
@@ -79,10 +80,65 @@ export function Main() {
   const twoRows = oneRow && titleNatural > 0 && actionsW > 0 && sizeFor(rowRoom) < MIN_TITLE;
   const titleSize = Math.max(MIN_TITLE, Math.min(baseSize, sizeFor(twoRows ? contentW : rowRoom)));
   const titleStyle = [styles.h1, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.12), letterSpacing: titleSize >= 33 ? -1 : -0.7 }];
-  const titleNode = (
-    <T style={titleStyle} numberOfLines={1} accessibilityRole="header" maxFontSizeMultiplier={1.15} testID="title">
-      {title}
-    </T>
+  // Double-tap the title → rename it right there (Liza: «нажать на „Задачи“ два раза и переименовать»).
+  // The main board and own lists can be renamed; «Выполнено» cannot. Empty → back to «Задачи».
+  const renamable = !ui.layout && (ui.list === 'all' || app.data.lists.some((l) => l.id === ui.list));
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
+  const lastTitleTap = useRef(0);
+  useEffect(() => setEditingTitle(false), [ui.list, ui.layout]);
+  const startRename = () => {
+    haptic('select');
+    setTitleDraft(ui.list === 'all' ? app.data.settings.allTitle ?? title : title);
+    setEditingTitle(true);
+  };
+  const commitRename = () => {
+    if (!editingTitle) return;
+    setEditingTitle(false);
+    const v = titleDraft.replace(/\s+/g, ' ').trim().slice(0, 50);
+    if (ui.list === 'all') {
+      const next = v && v !== t('tasks') ? v : undefined;
+      if (next !== app.data.settings.allTitle) app.updateSettings({ allTitle: next });
+    } else if (v && v !== title) app.renameList(ui.list, v);
+  };
+  const titleNode = editingTitle ? (
+    <TextInput
+      value={titleDraft}
+      onChangeText={setTitleDraft}
+      autoFocus
+      selectTextOnFocus
+      maxLength={50}
+      returnKeyType="done"
+      onSubmitEditing={commitRename}
+      onBlur={commitRename}
+      placeholder={t('tasks')}
+      placeholderTextColor={C.placeholder}
+      style={[titleStyle, styles.titleInput]}
+      accessibilityLabel={t('boardNameInput')}
+      maxFontSizeMultiplier={1.15}
+      testID="title-input"
+    />
+  ) : (
+    <Pressable
+      disabled={!renamable}
+      onPress={() => {
+        const now = Date.now();
+        if (now - lastTitleTap.current < 360) {
+          lastTitleTap.current = 0;
+          startRename();
+        } else lastTitleTap.current = now;
+      }}
+      accessibilityRole="header"
+      accessibilityHint={renamable ? t('renameByDoubleTap') : undefined}
+      accessibilityActions={renamable ? [{ name: 'activate' }] : undefined}
+      onAccessibilityAction={renamable ? () => startRename() : undefined}
+      style={styles.titlePress}
+      testID="title-press"
+    >
+      <T style={titleStyle} numberOfLines={1} maxFontSizeMultiplier={1.15} testID="title">
+        {title}
+      </T>
+    </Pressable>
   );
   const editButton = <EditButton />;
   const actions = ui.layout ? null : (
@@ -312,6 +368,16 @@ function Board() {
         testID="board-scroll"
       >
         {ui.layout ? <T style={styles.hint}>{t('layoutHint')}</T> : null}
+        {!ui.layout && ui.list === 'done' && items.length ? (
+          // «Выполнено»: how many, and one button to clear them all (with «Вернуть» in the toast).
+          <View style={styles.doneHead} testID="done-head">
+            <T style={styles.doneHeadText}>{t('doneCount', { n: items.length })}</T>
+            <Tap style={styles.doneClear} onPress={act.clearDone} scale accessibilityLabel={t('clearDoneLabel')} testID="done-clear">
+              <Icon name="trash" size={15} color={C.danger} />
+              <T style={styles.doneClearText}>{t('clearDone')}</T>
+            </Tap>
+          </View>
+        ) : null}
         {!ui.layout && ui.list === 'all' && !app.data.settings.demoHintHidden && items.some((x) => x.demo) && !app.data.tasks.some((x) => !x.demo) ? (
           // New users see 6 example cards: one tap clears them (with "Вернуть" in the toast).
           // Once the person has added a card of their own, the tip is gone (examples stay until
@@ -345,6 +411,7 @@ function Board() {
                   layout={ui.layout}
                   completing={ui.completing.has(task.id)}
                   dragging={dragId === task.id}
+                  doneBoard={ui.list === 'done'}
                   onOpen={() => act.openTask(task.id)}
                   onLongPress={() => openCtx(task.id)}
                   onCheck={() => act.toggleDone(task.id)}
@@ -450,7 +517,7 @@ export function ListGroups({ onPick, current }: { onPick: (id: string) => void; 
 
 function AddButton({ onPress, size = 64, floating }: { onPress: () => void; size?: number; floating?: boolean }) {
   return (
-    <Tap style={[styles.addMain, floating && styles.fab, { width: size, height: size, borderRadius: size / 2 }]} onPress={onPress} accessibilityLabel={t('addTask')} testID="add">
+    <Tap style={[styles.addMain, floating && styles.fab, { width: size, height: size, borderRadius: size / 2 }]} onPress={onPress} scale haptic="light" accessibilityLabel={t('addTask')} testID="add">
       <Icon name="plus" size={size > 50 ? 29 : 22} color={C.bg} weight="medium" />
     </Tap>
   );
@@ -560,6 +627,9 @@ const styles = StyleSheet.create({
   titleMeasure: { position: 'absolute', left: 0, top: -400, width: 4000, alignItems: 'flex-start', opacity: 0 },
   // .head h1{font:400 36px/1.12 var(--serif);letter-spacing:-1px}
   h1: { ...serif, fontSize: 36, lineHeight: 40.3, letterSpacing: -1, flexShrink: 1 },
+  titlePress: { flexShrink: 1, minHeight: 44, justifyContent: 'center' },
+  // Same face and size as the title, so renaming happens in place; a hairline shows it is a field.
+  titleInput: { flex: 1, minWidth: 0, width: '100%', color: C.ink, paddingVertical: 2, paddingHorizontal: 0, borderBottomWidth: 1.5, borderBottomColor: C.ink, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   headActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // .done-button{min-height:44px;padding:10px 17px;border-radius:23px;background:var(--ink);font-size:14px;font-weight:550}
   doneButton: { minHeight: 44, paddingVertical: 10, paddingHorizontal: 17, borderRadius: 23, backgroundColor: C.ink, justifyContent: 'center' },
@@ -569,6 +639,10 @@ const styles = StyleSheet.create({
   periodText: { color: C.muted, fontSize: 13 },
   // .hint{font-size:12px;line-height:1.5;color:var(--muted);padding:0 0 15px}
   hint: { fontSize: 12, lineHeight: 18, color: C.muted, paddingBottom: 15 },
+  doneHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 10 },
+  doneHeadText: { fontSize: 13, color: C.muted },
+  doneClear: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  doneClearText: { fontSize: 13, fontWeight: '600', color: C.danger },
   ghost: { position: 'absolute', shadowColor: '#000', shadowOpacity: 0.33, shadowRadius: 22, shadowOffset: { width: 0, height: 20 }, borderRadius: 20 },
   // .empty{min-height:360px;padding:30px 18px}
   demoHint: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.soft, borderRadius: 16, paddingLeft: 14, paddingVertical: 4, paddingRight: 2, marginBottom: 12 },

@@ -27,7 +27,8 @@ export function SheetHost({ render }: { render: (r: SheetRoute) => React.ReactNo
       if (!route) {
         drag.setValue(0);
         setRoute(ui.sheet);
-        Animated.timing(shown, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+        // A spring like iOS sheets: quick to arrive, settles softly, no bounce past the top.
+        Animated.spring(shown, { toValue: 1, useNativeDriver: Platform.OS !== 'web', stiffness: 280, damping: 30, mass: 1, overshootClamping: true }).start();
       } else {
         if (Platform.OS === 'ios') LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
         drag.setValue(0);
@@ -35,7 +36,7 @@ export function SheetHost({ render }: { render: (r: SheetRoute) => React.ReactNo
       }
     } else if (route && !closing.current) {
       closing.current = true;
-      Animated.timing(shown, { toValue: 0, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(({ finished }) => {
+      Animated.timing(shown, { toValue: 0, duration: 210, easing: Easing.in(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start(({ finished }) => {
         if (finished && closing.current) setRoute(null);
       });
     }

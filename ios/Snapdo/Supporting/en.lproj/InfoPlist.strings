@@ -2,3 +2,5 @@
 "NSCameraUsageDescription" = "Pinodi uses the camera so you can take a photo of a task.";
 "NSPhotoLibraryUsageDescription" = "Pinodi lets you pick photos and videos for your tasks.";
 "NSPhotoLibraryAddUsageDescription" = "Pinodi saves pictures of your plans to Photos when you choose Save Image.";
+"NSCalendarsFullAccessUsageDescription" = "Pinodi adds your tasks with a date to the calendar you choose and keeps those events up to date.";
+"NSCalendarsUsageDescription" = "Pinodi adds your tasks with a date to the calendar you choose and keeps those events up to date.";

@@ -1,8 +1,9 @@
 // Shared building blocks, each matching a CSS class from the prototype.
-import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { C, SANS, SERIF } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
+import { haptic, type HapticKind } from '../state/haptic';
 
 export const sans: TextStyle = SANS ? { fontFamily: SANS } : {};
 export const serif: TextStyle = { fontFamily: SERIF };
@@ -12,14 +13,44 @@ export function T({ style, ...p }: React.ComponentProps<typeof Text>) {
   return <Text {...p} style={[sans, { color: C.ink }, style]} maxFontSizeMultiplier={p.maxFontSizeMultiplier ?? 1.35} />;
 }
 
-/** button:active:not(:disabled){opacity:.72}  button:disabled{opacity:.38} */
-export function Tap({ style, disabled, ...p }: PressableProps & { style?: StyleProp<ViewStyle> }) {
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/**
+ * Every button. Pressed: it dims smoothly (and, with `scale`, gives a little squeeze) — quick on
+ * the way down, softer on the way back, like iOS — instead of flicking between two states.
+ * Disabled: 38 % opacity. `haptic`: a light tap in the hand on press.
+ */
+export function Tap({ style, disabled, scale, haptic: tick, onPressIn, onPressOut, onPress, ...p }: PressableProps & { style?: StyleProp<ViewStyle>; scale?: boolean; haptic?: HapticKind }) {
+  const v = useRef(new Animated.Value(0)).current;
+  const go = (to: number, ms: number) => Animated.timing(v, { toValue: to, duration: ms, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start();
+  const pressedStyle = disabled
+    ? { opacity: 0.38 }
+    : {
+        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, scale ? 0.86 : 0.62] }),
+        ...(scale ? { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94] }) }] } : null),
+      };
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       {...p}
       disabled={disabled}
-      style={({ pressed }) => [style, disabled ? { opacity: 0.38 } : pressed ? { opacity: 0.72 } : null]}
+      onPressIn={(e) => {
+        go(1, 70);
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        go(0, 220);
+        onPressOut?.(e);
+      }}
+      onPress={
+        onPress
+          ? (e) => {
+              if (tick) haptic(tick);
+              onPress(e);
+            }
+          : undefined
+      }
+      style={[style, pressedStyle]}
     />
   );
 }
@@ -32,6 +63,7 @@ export function IconButton({ icon, label, onPress, plain, dark, size = 44, iconS
       accessibilityLabel={label}
       disabled={disabled}
       testID={testID}
+      scale
       hitSlop={size < 44 ? (44 - size) / 2 : undefined}
       style={[
         { width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' },
@@ -53,6 +85,7 @@ export function Btn({ title, onPress, kind = 'primary', icon, disabled, style, t
       disabled={disabled}
       testID={testID}
       accessibilityLabel={title}
+      scale
       style={[s.btn, kind === 'secondary' && s.btnSecondary, kind === 'quiet' && s.btnQuiet, style]}
     >
       {icon ? <Icon name={icon} size={20} color={fg} /> : null}
@@ -79,11 +112,28 @@ export function ActionRow({ icon, label, note, onPress, danger, first, right, te
   return (
     <Tap onPress={onPress} testID={testID} accessibilityLabel={note ? `${label}, ${note}` : label} accessibilityState={selected === undefined ? undefined : { selected }} style={[s.actionRow, first && { borderTopWidth: 0 }]}>
       <Icon name={icon} size={22} color={color} />
-      <T style={[s.actionLabel, { color }]}>{label}</T>
-      {note ? <T style={s.actionNote}>{note}</T> : null}
+      {note && stackNote(label, note) ? (
+        // A long note (other languages) goes under the label, so the label is never squeezed.
+        <View style={s.actionStack}>
+          <T style={[s.actionStackLabel, { color }]}>{label}</T>
+          <T style={s.actionNote}>{note}</T>
+        </View>
+      ) : (
+        <>
+          <T style={[s.actionLabel, { color }]}>{label}</T>
+          {note ? <T style={s.actionNote}>{note}</T> : null}
+        </>
+      )}
       {right}
     </Tap>
   );
+}
+
+/** Note beside the label only while both fit on one line of a phone sheet (about 40 characters). */
+export function stackNote(label: string, note: string) {
+  // Chinese, Japanese and Korean characters are about twice as wide as Latin letters.
+  const len = (x: string) => Array.from(x).reduce((n, ch) => n + (/[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/.test(ch) ? 2 : 1), 0);
+  return len(label) + len(note) > 40 || len(note) > 24;
 }
 
 /** .form-rows / .form-row */
@@ -159,6 +209,8 @@ export const s = StyleSheet.create({
   actionRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 15, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: C.line, paddingVertical: 12, paddingHorizontal: 6 },
   actionLabel: { flex: 1, fontSize: 16 },
   actionNote: { fontSize: 12, color: C.muted },
+  actionStack: { flex: 1, gap: 2 },
+  actionStackLabel: { fontSize: 16 },
   // .form-rows{border:1px solid var(--line);border-radius:16px;background:var(--card);margin-top:16px}
   formRows: { borderWidth: 1, borderColor: C.line, borderRadius: 16, backgroundColor: C.card, marginTop: 16, overflow: 'hidden' },
   formSep: { borderTopWidth: 1, borderTopColor: C.line },

@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Pinodi",
+    "NSCameraUsageDescription": "Pinodi utilise l’appareil photo pour que vous puissiez photographier une tâche.",
+    "NSPhotoLibraryUsageDescription": "Pinodi vous permet de choisir des photos et des vidéos pour vos tâches.",
+    "NSPhotoLibraryAddUsageDescription": "Pinodi enregistre des images de vos projets dans Photos quand vous choisissez Enregistrer l’image.",
+    "NSCalendarsFullAccessUsageDescription": "Pinodi ajoute vos tâches datées au calendrier de votre choix et tient ces événements à jour.",
+    "NSCalendarsUsageDescription": "Pinodi ajoute vos tâches datées au calendrier de votre choix et tient ces événements à jour."
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Pinodi",
+    "NSCameraUsageDescription": "Pinodi 使用相机，方便你为任务拍照。",
+    "NSPhotoLibraryUsageDescription": "Pinodi 允许你为任务选取照片和视频。",
+    "NSPhotoLibraryAddUsageDescription": "当你选择“存储图像”时，Pinodi 会把计划图片存储到“照片”。",
+    "NSCalendarsFullAccessUsageDescription": "Pinodi 会把有日期的任务添加到你选择的日历中，并保持这些日程为最新。",
+    "NSCalendarsUsageDescription": "Pinodi 会把有日期的任务添加到你选择的日历中，并保持这些日程为最新。"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Pinodi",
+    "NSCameraUsageDescription": "Pinodi usa la cámara para que puedas hacer una foto de una tarea.",
+    "NSPhotoLibraryUsageDescription": "Pinodi te permite elegir fotos y vídeos para tus tareas.",
+    "NSPhotoLibraryAddUsageDescription": "Pinodi guarda imágenes de tus planes en Fotos cuando eliges Guardar imagen.",
+    "NSCalendarsFullAccessUsageDescription": "Pinodi añade tus tareas con fecha al calendario que elijas y mantiene esos eventos al día.",
+    "NSCalendarsUsageDescription": "Pinodi añade tus tareas con fecha al calendario que elijas y mantiene esos eventos al día."
+  }
+}

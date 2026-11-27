@@ -30,6 +30,8 @@ export interface Task {
   note: string;
   /** "YYYY-MM-DD" or "" for no date. */
   due: string;
+  /** "HH:MM" (24 h) — only together with a date. No time: the task is for the whole day. */
+  time?: string;
   /** List id or "" for no list. */
   listId: string;
   done: boolean;
@@ -61,6 +63,8 @@ export interface NotifySettings {
   nudge: boolean;
   /** Sunday evening: the plan for the coming week. */
   weekly: boolean;
+  /** A task with a time: one message exactly at that time (on unless turned off). */
+  atTime?: boolean;
   /** Hour (0–23) of the morning message. */
   hour: number;
 }
@@ -79,6 +83,24 @@ export interface Settings {
   offerStartedAt?: number;
   /** The "these are example cards — remove them" tip was closed. */
   demoHintHidden?: boolean;
+  /** Tasks with a date go to a calendar on the iPhone (one way: Pinodi → Calendar). */
+  calendar?: CalendarSettings;
+}
+
+/** One task's event in the calendar: which event, in which calendar, made from which version of the task. */
+export interface CalendarLink {
+  eventId: string;
+  calendarId: string;
+  /** What the event was made from (title, note, date, time) — when the task changes, the event is updated. */
+  sig: string;
+}
+
+export interface CalendarSettings {
+  on: boolean;
+  /** The calendar the person chose ("" = not chosen yet). */
+  calendarId: string;
+  /** taskId → its event. When sync is off, the events left here are removed from the calendar. */
+  links: Record<string, CalendarLink>;
 }
 
 /** Which tasks the board shows. */

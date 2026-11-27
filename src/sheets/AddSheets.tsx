@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { DateField } from '../components/DateField';
+import { TimeRow, WhenChips } from '../components/WhenRows';
 import { Icon } from '../components/Icon';
 import { ListPicker } from '../components/ListPicker';
 import { AttachmentRows, PhotoView, VideoPlayer, fitHeight } from '../components/Media';
@@ -10,14 +11,14 @@ import { ActionRow, Btn, Field, FormRow, FormRows, IconButton, SheetTitle, T, Ta
 import { useScreen } from '../hooks/useScreen';
 import { fileCount } from '../i18n/format';
 import { getLang, t } from '../i18n';
-import { bundleFiles, defaultDue, titleFromFileName, todayNoon, uid } from '../model/logic';
+import { bundleFiles, defaultDue, docsIn, titleFromFileName, todayNoon, uid } from '../model/logic';
 import type { Media, Task } from '../model/types';
 import { mediaSource } from '../storage/media';
 import { useApp } from '../state/AppState';
 import { useActions } from '../state/actions';
 import { useUI, type EditorDraft } from '../state/UI';
 import { AVENIR, AVENIR_WEIGHT, C } from '../theme/tokens';
-import { TEXT_CARD_MAX } from '../model/constants';
+import { FREE_DOC_LIMIT, TEXT_CARD_MAX } from '../model/constants';
 import { countLines, fitCardText } from '../model/textFit';
 
 export function AddSheet() {
@@ -30,7 +31,7 @@ export function AddSheet() {
       <ActionRow first icon="camera" label={t('takePhoto')} onPress={() => act.pickFiles('camera', act.newFiles)} testID="add-camera" />
       <ActionRow icon="photos" label={t('choosePhoto')} note={t('severalOk')} onPress={() => act.pickFiles('photos', act.newFiles)} testID="add-photos" />
       <ActionRow icon="video" label={t('chooseVideo')} note={app.pro ? undefined : 'Pro'} onPress={() => act.pickFiles('videos', act.newFiles)} testID="add-video" />
-      <ActionRow icon="file" label={t('chooseFiles')} note={t('filesHint')} onPress={() => act.pickFiles('files', act.newFiles)} testID="add-files" />
+      <ActionRow icon="file" label={t('chooseFiles')} note={app.pro ? t('filesHint') : t('filesHintFree', { limit: FREE_DOC_LIMIT })} onPress={() => act.pickFiles('files', act.newFiles)} testID="add-files" />
       <ActionRow icon="text" label={t('textCard')} onPress={() => ui.openSheet({ name: 'editor', text: true })} testID="add-text" />
       <Btn kind="quiet" title={t('cancel')} onPress={ui.closeSheet} style={{ marginTop: 8 }} testID="add-cancel" />
     </View>
@@ -50,6 +51,7 @@ export function BatchSheet({ files }: { files: Media[] }) {
 
   const submit = () => {
     if (!act.requireSpace(files.length)) return;
+    if (!act.requireDocs(docsIn(files))) return;
     const now = Date.now();
     // Photos and videos stay without a caption; documents keep their file name.
     const tasks: Task[] = files.map((f, i) => ({ id: uid(), title: f.kind === 'file' ? titleFromFileName(f.name) : '', note: '', due, listId, done: false, size: 1, ...bundleFiles([f]), createdAt: now + i }));
@@ -123,6 +125,7 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
   const [note, setNote] = useState(task?.note ?? '');
   // No date unless the person picks one.
   const [due, setDue] = useState(draft?.due ?? task?.due ?? '');
+  const [time, setTime] = useState(task?.time ?? '');
   const [listId, setListId] = useState(initialList);
   const [error, setError] = useState('');
   const titleRef = useRef<TextInputInstance>(null);
@@ -169,7 +172,9 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
       return;
     }
     if (!name && !cover && files.length) name = files[0].name;
-    const values = { title: name, note: note.trim(), due, listId, cover: textMode ? null : cover, files: textMode ? [] : files };
+    // Only documents added now count (a task saved before the limit keeps its files).
+    if (!textMode && !act.requireDocs(docsIn(files) - (task ? docsIn(task.files) : 0))) return;
+    const values = { title: name, note: note.trim(), due, time: due && time ? time : undefined, listId, cover: textMode ? null : cover, files: textMode ? [] : files };
     if (task) app.updateTask(task.id, values);
     else app.addTasks([{ id: uid(), ...values, done: false, size: 1, createdAt: Date.now() }]);
     ui.closeAll();
@@ -269,14 +274,19 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
         <FormRow icon="calendar" label={t('when')}>
           {due ? <DateField value={due} onChange={setDue} label={t('taskDate')} lang={lang} testID="editor-due" /> : <NoDateButton onPress={() => setDue(defaultDue(ui.period, ui.anchor, todayNoon()))} />}
         </FormRow>
+        {due ? <TimeRow due={due} time={time} onChange={setTime} testID="editor-time" /> : null}
         <ListPicker lists={app.data.lists} value={listId} onChange={setListId} label={t('taskList')} testID="editor-list" />
       </FormRows>
       {due ? (
-        <View style={styles.dateQuick}>
-          <Tap style={styles.chip} onPress={() => setDue('')} testID="editor-nodue">
-            <T style={{ fontSize: 12 }}>{t('removeDate')}</T>
-          </Tap>
-        </View>
+        <WhenChips
+          time={time}
+          onRemoveDate={() => {
+            setDue('');
+            setTime('');
+          }}
+          onRemoveTime={() => setTime('')}
+          testID="editor"
+        />
       ) : null}
       {error ? (
         <T style={styles.error} accessibilityRole="alert" testID="editor-error">
@@ -322,8 +332,6 @@ const styles = StyleSheet.create({
   textHint: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: -6, marginBottom: 14, marginHorizontal: 3 },
   textHintText: { fontSize: 12, lineHeight: 16, color: C.muted, flexShrink: 1 },
   // .date-quick{gap:8px;margin:12px 0 0}  button{font-size:12px;background:var(--soft);border-radius:9px;min-height:44px;padding:6px 11px}
-  dateQuick: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  chip: { backgroundColor: C.soft, borderRadius: 9, minHeight: 44, paddingVertical: 6, paddingHorizontal: 11, justifyContent: 'center' },
   // .form-error{font-size:13px;line-height:1.4;color:var(--danger);padding:8px 0}
   error: { fontSize: 13, lineHeight: 18, color: C.danger, paddingVertical: 8 },
 });

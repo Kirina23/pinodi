@@ -28,6 +28,8 @@ export const SF = {
   file: 'doc',
   text: 'textformat',
   calendar: 'calendar',
+  clock: 'clock',
+  calendarSync: 'calendar.badge.clock',
   folder: 'folder',
   folderMinus: 'folder.badge.minus',
   person: 'person',

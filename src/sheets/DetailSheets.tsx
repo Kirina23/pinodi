@@ -4,16 +4,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Share, StyleSheet, TextInput, View } from 'react-native';
 import { DateField } from '../components/DateField';
+import { TimeRow, WhenChips } from '../components/WhenRows';
+import { DoneBar } from '../components/DoneBar';
 import { Icon } from '../components/Icon';
 import { ListPicker } from '../components/ListPicker';
-import { AttachmentRows, PhotoView, VideoPlayer, fitHeight } from '../components/Media';
+import { AttachmentRows, VideoPlayer, fitHeight } from '../components/Media';
+import { ZoomBox } from '../components/ZoomBox';
 import { ActionRow, FormRow, FormRows, IconButton, SheetTitle, T, Tap, serif, useGrow } from '../components/ui';
 import { useScreen } from '../hooks/useScreen';
 import { getLang, t } from '../i18n';
 import { defaultDue, todayNoon } from '../model/logic';
 import { NoDateButton } from './AddSheets';
 import type { Media } from '../model/types';
-import { mediaFileUri, previewFile } from '../storage/media';
+import { mediaFileUri, mediaSource, previewFile } from '../storage/media';
 import { useApp } from '../state/AppState';
 import { useActions } from '../state/actions';
 import { useUI, type SheetRoute } from '../state/UI';
@@ -61,6 +64,10 @@ export function DetailSheet({ id }: { id: string }) {
   const done = pending ? !task.done : task.done;
   const mediaW = Math.min(scr.width, 560) - 40;
   const maxH = scr.height * 0.5;
+  // The photo at full width. A tall one (a document, a long screenshot) gets a box of up to 62 % of
+  // the screen and scrolls down inside it; two fingers zoom it right there; a tap opens it full screen.
+  const photoH = task.cover ? Math.round((mediaW * (task.cover.height || 3)) / (task.cover.width || 4)) : 0;
+  const photoBox = Math.min(photoH, Math.round(scr.height * 0.62));
 
   const openFile = async (f: Media) => {
     if (f.kind === 'image') ui.openViewer({ media: f, title: f.name });
@@ -107,6 +114,20 @@ export function DetailSheet({ id }: { id: string }) {
           />
         </View>
       </View>
+      {task.done && !pending ? (
+        <DoneBar
+          onRestore={() => {
+            save();
+            setPending(true);
+            act.toggleDone(id, () => ui.closeAll());
+          }}
+          onDelete={() => {
+            save();
+            act.deleteTask(id);
+          }}
+          testID="detail-donebar"
+        />
+      ) : null}
       {/* .detail-title: round check + the caption, editable in place */}
       <View style={styles.titleRow}>
         <Tap
@@ -144,7 +165,22 @@ export function DetailSheet({ id }: { id: string }) {
       {task.cover?.kind === 'video' ? (
         <VideoPlayer media={task.cover} style={{ height: fitHeight(task.cover, mediaW, maxH) }} />
       ) : task.cover ? (
-        <PhotoView media={task.cover} height={fitHeight(task.cover, mediaW, maxH)} onPress={() => ui.openViewer({ media: task.cover!, title: title.trim() })} label={t('openPhotoFull')} testID="detail-photo" />
+        <>
+          <ZoomBox
+            key={task.cover.id}
+            source={mediaSource(task.cover.uri)}
+            width={mediaW}
+            height={photoBox}
+            contentHeight={photoH}
+            onTap={() => ui.openViewer({ media: task.cover!, title: title.trim() })}
+            // Two fingers → straight to the whole screen, like Photos (not zoom inside the frame).
+            onPinch={() => ui.openViewer({ media: task.cover!, title: title.trim() })}
+            resetKey={ui.viewer ? 1 : 0}
+            label={t('openPhotoFull')}
+            testID="detail-photo"
+          />
+          {photoH > photoBox + 1 ? <T style={styles.photoHint}>{t('photoScrollHint')}</T> : null}
+        </>
       ) : null}
       <TextInput
         value={note}
@@ -168,13 +204,10 @@ export function DetailSheet({ id }: { id: string }) {
             <NoDateButton onPress={() => app.updateTask(id, { due: defaultDue(ui.period, ui.anchor, todayNoon()) })} />
           )}
         </FormRow>
+        {task.due ? <TimeRow due={task.due} time={task.time} onChange={(v) => app.updateTask(id, { time: v })} testID="detail-time" /> : null}
         <ListPicker lists={app.data.lists} value={task.listId} onChange={(v) => app.updateTask(id, { listId: v })} label={t('taskList')} testID="detail-list" />
       </FormRows>
-      {task.due ? (
-        <Tap style={styles.chip} onPress={() => app.updateTask(id, { due: '' })} testID="detail-nodue">
-          <T style={{ fontSize: 12 }}>{t('removeDate')}</T>
-        </Tap>
-      ) : null}
+      {task.due ? <WhenChips time={task.time} onRemoveDate={() => app.updateTask(id, { due: '', time: undefined })} onRemoveTime={() => app.updateTask(id, { time: undefined })} testID="detail" /> : null}
       {task.files.length ? (
         <>
           <T style={styles.filesTitle}>{t('filesN', { n: task.files.length })}</T>
@@ -215,6 +248,7 @@ export function VideoSheet({ media, title, example }: { media: Media; title: str
 }
 
 const styles = StyleSheet.create({
+  photoHint: { fontSize: 12, color: C.muted, textAlign: 'center', marginTop: 8 },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
   // .detail-title{gap:7px;margin:10px 0 18px}  h2{font:400 31px/1.12 serif;letter-spacing:-.8px}
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 10, marginBottom: 18 },
@@ -226,7 +260,6 @@ const styles = StyleSheet.create({
   title: { ...serif, flex: 1, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, color: C.ink, paddingVertical: 4, paddingHorizontal: 0, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
   // .detail-note{font-size:15px;line-height:1.6;margin-top:17px}
   note: { fontSize: 15, lineHeight: 24, marginTop: 14, marginBottom: 6, color: C.ink, paddingVertical: 4, paddingHorizontal: 0, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
-  chip: { alignSelf: 'flex-start', backgroundColor: C.soft, borderRadius: 9, minHeight: 44, paddingVertical: 6, paddingHorizontal: 11, justifyContent: 'center', marginTop: 12 },
   saved: { fontSize: 12, lineHeight: 16, color: C.muted, marginTop: 16 },
   // .meta{gap:10px;color:var(--muted);font-size:13px;margin-top:15px}
   meta: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 15 },

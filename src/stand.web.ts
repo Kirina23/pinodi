@@ -1,6 +1,7 @@
 // Web stand only: the HTML stand opens the app inside device frames and passes the device's
 // safe areas, fold and language in the address: #insets=59,0,34,0&fold=book&lang=en
 import { setLang } from './i18n';
+import { isLang } from './i18n/langs';
 
 function params(): URLSearchParams {
   if (typeof location === 'undefined') return new URLSearchParams();
@@ -12,7 +13,7 @@ function params(): URLSearchParams {
 export function applyStandParams() {
   const p = params();
   const lang = p.get('lang');
-  if (lang === 'ru' || lang === 'en') setLang(lang);
+  if (isLang(lang)) setLang(lang);
   const fold = p.get('fold');
   if ((fold === 'book' || fold === 'laptop') && typeof window !== 'undefined') {
     const w = window.innerWidth;

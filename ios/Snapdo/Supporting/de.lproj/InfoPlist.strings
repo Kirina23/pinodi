@@ -1,0 +1,6 @@
+"CFBundleDisplayName" = "Pinodi";
+"NSCameraUsageDescription" = "Pinodi nutzt die Kamera, damit du eine Aufgabe fotografieren kannst.";
+"NSPhotoLibraryUsageDescription" = "Mit Pinodi kannst du Fotos und Videos für deine Aufgaben auswählen.";
+"NSPhotoLibraryAddUsageDescription" = "Pinodi sichert Bilder deiner Pläne in Fotos, wenn du „Bild sichern“ wählst.";
+"NSCalendarsFullAccessUsageDescription" = "Pinodi trägt deine Aufgaben mit Datum in den Kalender deiner Wahl ein und hält diese Termine aktuell.";
+"NSCalendarsUsageDescription" = "Pinodi trägt deine Aufgaben mit Datum in den Kalender deiner Wahl ein und hält diese Termine aktuell.";

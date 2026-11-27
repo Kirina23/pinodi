@@ -45,34 +45,37 @@ export function NotifySheet() {
   };
 
   // The whole row (64 pt) toggles, not only the small switch.
-  const row = (key: 'today' | 'nudge' | 'weekly', label: string, note: string, first?: boolean) => (
-    <Tap
-      style={[styles.row, !first && styles.sep]}
-      onPress={() => set({ [key]: !s[key] })}
-      disabled={status === 'denied'}
-      accessibilityRole="switch"
-      accessibilityState={{ checked: s[key], disabled: status === 'denied' }}
-      aria-checked={s[key]}
-      accessibilityLabel={`${label}. ${note}`}
-      testID={`notify-${key}`}
-    >
-      <View style={{ flex: 1 }}>
-        <T style={styles.label}>{label}</T>
-        <T style={styles.note}>{note}</T>
-      </View>
-      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Switch
-          value={s[key]}
-          disabled={status === 'denied'}
-          trackColor={{ true: C.ink, false: '#d9d6cd' }}
-          thumbColor="#ffffff"
-          {...({ activeThumbColor: '#ffffff' } as object)}
-          ios_backgroundColor="#d9d6cd"
-          testID={`switch-${key}`}
-        />
-      </View>
-    </Tap>
-  );
+  const row = (key: 'today' | 'nudge' | 'weekly' | 'atTime', label: string, note: string, first?: boolean) => {
+    const on = s[key] !== false;
+    return (
+      <Tap
+        style={[styles.row, !first && styles.sep]}
+        onPress={() => set({ [key]: !on })}
+        disabled={status === 'denied'}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: on, disabled: status === 'denied' }}
+        aria-checked={on}
+        accessibilityLabel={`${label}. ${note}`}
+        testID={`notify-${key}`}
+      >
+        <View style={{ flex: 1 }}>
+          <T style={styles.label}>{label}</T>
+          <T style={styles.note}>{note}</T>
+        </View>
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Switch
+            value={on}
+            disabled={status === 'denied'}
+            trackColor={{ true: C.ink, false: '#d9d6cd' }}
+            thumbColor="#ffffff"
+            {...({ activeThumbColor: '#ffffff' } as object)}
+            ios_backgroundColor="#d9d6cd"
+            testID={`switch-${key}`}
+          />
+        </View>
+      </Tap>
+    );
+  };
 
   return (
     <View>
@@ -90,6 +93,7 @@ export function NotifySheet() {
         {row('today', t('notifyToday'), t('notifyTodayNote'), true)}
         {row('nudge', t('notifyNudge'), t('notifyNudgeNote'))}
         {row('weekly', t('notifyWeekly'), t('notifyWeeklyNote'))}
+        {row('atTime', t('notifyAtTime'), t('notifyAtTimeNote'))}
       </View>
 
       {s.today ? (

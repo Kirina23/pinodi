@@ -100,6 +100,20 @@ const DRAW: Record<IconName, Draw> = {
       {line('M20.1 12.2v6')(c, sw)}
     </>
   ),
+  clock: (c, sw) => (
+    <>
+      <Circle cx={12} cy={12} r={8.4} stroke={c} strokeWidth={sw} fill="none" />
+      {line('M12 7.4V12l3.1 2')(c, sw)}
+    </>
+  ),
+  calendarSync: (c, sw) => (
+    <>
+      <Rect x={3.4} y={5} width={13.6} height={13.6} rx={3} stroke={c} strokeWidth={sw} fill="none" />
+      {line('M3.4 9.4h13.6M7.3 3.4v3.2M13.1 3.4v3.2')(c, sw)}
+      <Circle cx={17.4} cy={17.2} r={4.2} stroke={c} strokeWidth={sw} fill="#fff" />
+      {line('M17.4 15.2v2.1l1.3.9')(c, sw * 0.85)}
+    </>
+  ),
   calendar: (c, sw) => (
     <>
       <Rect x={3.4} y={5} width={17.2} height={15.4} rx={3} stroke={c} strokeWidth={sw} fill="none" />

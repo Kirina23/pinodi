@@ -2,3 +2,5 @@
 "NSCameraUsageDescription" = "Pinodi открывает камеру, чтобы сфотографировать задачу.";
 "NSPhotoLibraryUsageDescription" = "Pinodi даёт выбрать фото и видео для задач.";
 "NSPhotoLibraryAddUsageDescription" = "Pinodi сохраняет картинку плана в «Фото», когда ты нажимаешь «Сохранить изображение».";
+"NSCalendarsFullAccessUsageDescription" = "Pinodi добавляет задачи с датой в выбранный календарь и обновляет эти события, когда ты меняешь задачу.";
+"NSCalendarsUsageDescription" = "Pinodi добавляет задачи с датой в выбранный календарь и обновляет эти события, когда ты меняешь задачу.";

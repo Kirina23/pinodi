@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Pinodi",
+    "NSCameraUsageDescription": "Pinodiはタスクの写真を撮るためにカメラを使用します。",
+    "NSPhotoLibraryUsageDescription": "Pinodiではタスクに使う写真や動画を選べます。",
+    "NSPhotoLibraryAddUsageDescription": "「画像を保存」を選ぶと、Pinodiはプランの画像を写真に保存します。",
+    "NSCalendarsFullAccessUsageDescription": "Pinodiは日付のあるタスクを選んだカレンダーに追加し、そのイベントを最新の状態に保ちます。",
+    "NSCalendarsUsageDescription": "Pinodiは日付のあるタスクを選んだカレンダーに追加し、そのイベントを最新の状態に保ちます。"
+  }
+}

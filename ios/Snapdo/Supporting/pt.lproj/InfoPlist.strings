@@ -1,0 +1,6 @@
+"CFBundleDisplayName" = "Pinodi";
+"NSCameraUsageDescription" = "O Pinodi usa a câmera para você tirar uma foto de uma tarefa.";
+"NSPhotoLibraryUsageDescription" = "O Pinodi permite escolher fotos e vídeos para suas tarefas.";
+"NSPhotoLibraryAddUsageDescription" = "O Pinodi salva imagens dos seus planos no app Fotos quando você escolhe Salvar imagem.";
+"NSCalendarsFullAccessUsageDescription" = "O Pinodi adiciona suas tarefas com data ao calendário que você escolher e mantém esses eventos atualizados.";
+"NSCalendarsUsageDescription" = "O Pinodi adiciona suas tarefas com data ao calendário que você escolher e mantém esses eventos atualizados.";

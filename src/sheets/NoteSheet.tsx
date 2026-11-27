@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { DateField } from '../components/DateField';
+import { TimeRow, WhenChips } from '../components/WhenRows';
+import { DoneBar } from '../components/DoneBar';
 import { Icon } from '../components/Icon';
 import { ListPicker } from '../components/ListPicker';
 import { FormRow, FormRows, IconButton, T, Tap, useGrow } from '../components/ui';
@@ -97,6 +99,20 @@ export function NoteSheet({ id }: { id: string }) {
         </View>
       </View>
 
+      {task.done && !pending ? (
+        <DoneBar
+          onRestore={() => {
+            save();
+            setPending(true);
+            act.toggleDone(id, () => ui.closeAll());
+          }}
+          onDelete={() => {
+            save();
+            act.deleteTask(id);
+          }}
+          testID="note-donebar"
+        />
+      ) : null}
       <TextInput
         value={text}
         onChangeText={setText}
@@ -142,13 +158,10 @@ export function NoteSheet({ id }: { id: string }) {
             <NoDateButton onPress={() => app.updateTask(id, { due: defaultDue(ui.period, ui.anchor, todayNoon()) })} />
           )}
         </FormRow>
+        {task.due ? <TimeRow due={task.due} time={task.time} onChange={(v) => app.updateTask(id, { time: v })} testID="note-time" /> : null}
         <ListPicker lists={app.data.lists} value={task.listId} onChange={(v) => app.updateTask(id, { listId: v })} label={t('taskList')} testID="note-list" />
       </FormRows>
-      {task.due ? (
-        <Tap style={styles.chip} onPress={() => app.updateTask(id, { due: '' })} testID="note-nodue">
-          <T style={{ fontSize: 12 }}>{t('removeDate')}</T>
-        </Tap>
-      ) : null}
+      {task.due ? <WhenChips time={task.time} onRemoveDate={() => app.updateTask(id, { due: '', time: undefined })} onRemoveTime={() => app.updateTask(id, { time: undefined })} testID="note" /> : null}
     </View>
   );
 }
@@ -166,5 +179,4 @@ const styles = StyleSheet.create({
   small: { fontSize: 12, lineHeight: 16, color: C.muted, flexShrink: 1 },
   sep: { height: 1, backgroundColor: C.line, marginTop: 14, marginBottom: 10 },
   note: { fontSize: 16, lineHeight: 24, color: C.ink, paddingVertical: 4, paddingHorizontal: 0, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
-  chip: { alignSelf: 'flex-start', backgroundColor: C.soft, borderRadius: 9, minHeight: 44, paddingVertical: 6, paddingHorizontal: 11, justifyContent: 'center', marginTop: 12 },
 });
