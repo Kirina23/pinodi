@@ -88,8 +88,12 @@ export function ContextMenuHost() {
   const areaY = laptop && shown.rect.y >= laptop.y ? laptop.y + laptop.height : scr.insets.top;
   const areaH = laptop ? (shown.rect.y >= laptop.y ? scr.height - areaY - scr.insets.bottom : laptop.y - scr.insets.top) : scr.height - scr.insets.top - scr.insets.bottom;
   const menuH = items.length * ROW_H;
-  const maxW = Math.min(areaW - 48, 380);
-  const maxH = Math.max(120, areaH - menuH - 72);
+  // Landscape (a wide, low area): photo on the left at full height, menu beside it on the right,
+  // like iOS. Under the photo the menu would leave it only a strip of the screen.
+  const GAP = 20;
+  const side = areaW > areaH * 1.15 && areaW >= MENU_W + GAP + 260;
+  const maxW = side ? Math.min(areaW - MENU_W - GAP - 48, 820) : Math.min(areaW - 48, 380);
+  const maxH = side ? Math.max(120, areaH - 32) : Math.max(120, areaH - menuH - 72);
   const cover = task.cover;
   const ratio = cover?.width && cover?.height ? cover.height / cover.width : shown.rect.height / shown.rect.width;
   let pw = maxW;
@@ -107,9 +111,10 @@ export function ContextMenuHost() {
     ph = Math.min(maxH, pw * ratio);
   }
   const groupH = ph + 14 + menuH;
-  const top = areaY + Math.max(16, (areaH - groupH) / 2);
-  const left = areaX + (areaW - pw) / 2;
-  const menuLeft = Math.min(Math.max(areaX + 16, left + (pw - MENU_W) / 2), areaX + areaW - MENU_W - 16);
+  const top = side ? areaY + (areaH - ph) / 2 : areaY + Math.max(16, (areaH - groupH) / 2);
+  const left = side ? areaX + (areaW - (pw + GAP + MENU_W)) / 2 : areaX + (areaW - pw) / 2;
+  const menuLeft = side ? left + pw + GAP : Math.min(Math.max(areaX + 16, left + (pw - MENU_W) / 2), areaX + areaW - MENU_W - 16);
+  const menuTop = side ? Math.min(Math.max(areaY + 8, top + (ph - menuH) / 2), areaY + areaH - menuH - 8) : top + ph + 14;
   const src = cover ? mediaSource(cover.kind === 'video' ? cover.poster : cover.uri) : null;
   const sub = cardSubtitle(task, todayNoon(), lang);
   const tbox = textCardBox(pw, ph, { layout: false });
@@ -156,7 +161,7 @@ export function ContextMenuHost() {
         </Animated.View>
       )}
       <Animated.View
-        style={[styles.menu, { left: menuLeft, top: top + ph + 14, opacity: Animated.multiply(a, menuShown), transform: [{ scale }] }]}
+        style={[styles.menu, { left: menuLeft, top: menuTop, opacity: Animated.multiply(a, menuShown), transform: [{ scale }] }]}
         pointerEvents={zoomed ? 'none' : 'auto'}
         accessibilityRole="menu"
         testID="ctx-actions"

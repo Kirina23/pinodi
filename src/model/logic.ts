@@ -262,7 +262,9 @@ export function normaliseData(raw: unknown): AppData | null {
       cover: normaliseMedia(x.cover),
       files: Array.isArray(x.files) ? (x.files.map(normaliseMedia).filter(Boolean) as Media[]) : [],
       createdAt: Number(x.createdAt) || 0,
-    }));
+    }))
+    // Examples ticked off in 1.0.0 (3)/(4) landed in «Выполненные»; they are not real tasks.
+    .filter((x) => !(x.demo && x.done));
   const s = (o.settings && typeof o.settings === 'object' ? o.settings : {}) as Record<string, unknown>;
   const n = (s.notify && typeof s.notify === 'object' ? s.notify : null) as Record<string, unknown> | null;
   const time = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined);

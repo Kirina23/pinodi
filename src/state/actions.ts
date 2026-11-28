@@ -129,6 +129,14 @@ export function useActions() {
     ui.setCompleting(id, true);
     setTimeout(() => {
       animateLayout();
+      if (task.demo && !before) {
+        // An example is not a real task: «done» removes it, it never goes to «Выполненные».
+        const undo = app.deleteTask(id);
+        ui.setCompleting(id, false);
+        done?.();
+        ui.toast(t('taskDone'), { label: t('undo'), run: () => { animateLayout(); undo(); } });
+        return;
+      }
       app.updateTask(id, { done: !before });
       ui.setCompleting(id, false);
       done?.();

@@ -160,4 +160,13 @@ test('№22: free — up to 3 documents in open tasks; photos, videos, examples 
   assert.equal(docsBlocked(d, 5, true), false, 'Pro: no limit');
   assert.equal(docsBlocked(d, 0, false), false, 'photos only: never blocked');
 });
+test('№25: examples ticked off in builds 3–4 are dropped on load, not kept in «Выполненные»', () => {
+  const d = fresh();
+  d.tasks[0].done = true; // a demo
+  const mine = { ...d.tasks[1], id: 'mine', demo: undefined, done: true };
+  const back = normaliseData(JSON.parse(JSON.stringify({ ...d, tasks: [...d.tasks, mine] })))!;
+  assert.ok(!back.tasks.some((x) => x.id === d.tasks[0].id), 'done example removed');
+  assert.ok(back.tasks.some((x) => x.id === 'mine' && x.done), 'a real done task stays');
+  assert.equal(back.tasks.filter((x) => x.demo).length, d.tasks.length - 1, 'open examples stay');
+});
 done('logic');
