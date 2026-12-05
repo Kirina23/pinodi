@@ -9,17 +9,19 @@ import { ReservedRegionsProvider } from 'react-native-reserved-regions';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SheetHost } from './src/components/SheetHost';
 import { ToastHost } from './src/components/ToastHost';
-import { pickLang, setLang } from './src/i18n';
+import { getLang, pickLang, setLang } from './src/i18n';
 import { ContextMenuHost } from './src/overlays/ContextMenu';
 import { ViewerHost } from './src/overlays/Viewer';
 import { Main } from './src/screens/Main';
 import { AddSheet, BatchSheet, EditorSheet } from './src/sheets/AddSheets';
 import { CardMenuSheet, DetailSheet, VideoSheet } from './src/sheets/DetailSheets';
-import { ListFormSheet, MenuSheet, PeriodSheet } from './src/sheets/MenuSheets';
+import { LanguageSheet, ListFormSheet, MenuSheet, MoveTaskSheet, PeriodSheet } from './src/sheets/MenuSheets';
 import { NotifyAskSheet, NotifySheet } from './src/sheets/NotifySheets';
 import { NoteSheet } from './src/sheets/NoteSheet';
 import { OfferHost } from './src/overlays/Offer';
 import { INTRO, LaunchIntro } from './src/overlays/LaunchIntro';
+import { TourHost } from './src/overlays/Tour';
+import { useFirstRun } from './src/state/useFirstRun';
 import { useEngagement } from './src/state/useEngagement';
 import { useCalendarSync } from './src/state/useCalendarSync';
 import { CalendarSheet } from './src/sheets/CalendarSheet';
@@ -34,6 +36,8 @@ import { StandInsets } from './src/components/StandInsets';
 
 setLang(pickLang(getLocales()[0]?.languageCode, getLocales()[0]?.languageTag));
 applyStandParams(); // web stand only (no-op on iPhone)
+/** The device's language; the menu can choose another one (settings.lang). */
+export const DEVICE_LANG = getLang();
 loadWebFonts();
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -61,29 +65,37 @@ function renderSheet(r: SheetRoute) {
       return <CalendarSheet />;
     case 'period':
       return <PeriodSheet />;
+    case 'moveTask':
+      return <MoveTaskSheet id={r.id} />;
+    case 'language':
+      return <LanguageSheet />;
     case 'listForm':
-      return <ListFormSheet id={r.id} />;
+      return <ListFormSheet id={r.id} taskId={r.taskId} />;
     case 'share':
       return <ShareSheet ids={r.ids} title={r.title} />;
     case 'pro':
       return <ProSheet reason={r.reason} />;
     case 'video':
-      return <VideoSheet media={r.media} title={r.title} example={r.media.id === 'pro-video-example'} />;
+      return <VideoSheet media={r.media} title={r.title} />;
   }
 }
 
 function Root() {
-  const { ready } = useApp();
+  const { ready, data } = useApp();
+  // The language chosen in the menu, or the device's. Set before anything below renders its text.
+  const lang = data.settings.lang ?? DEVICE_LANG;
+  if (getLang() !== lang) setLang(lang);
   useEngagement();
   useCalendarSync();
   // launch animation: the board settles from 96 % while the icon flies away (LaunchIntro hides the splash)
   const board = useRef(new Animated.Value(0)).current;
   const [intro, setIntro] = useState(true);
+  useFirstRun(ready && !intro);
   if (!ready) return <View style={styles.root} />;
   const boardScale = board.interpolate({ inputRange: [0, 1], outputRange: [INTRO.boardFrom, 1] });
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
       <Animated.View style={[styles.root, intro && { transform: [{ scale: boardScale }] }]}>
         <Main />
       </Animated.View>
@@ -91,6 +103,7 @@ function Root() {
       <ContextMenuHost />
       <ViewerHost />
       <OfferHost />
+      <TourHost />
       <ToastHost />
       {intro && <LaunchIntro board={board} onDone={() => setIntro(false)} />}
     </View>

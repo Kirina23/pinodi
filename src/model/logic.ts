@@ -2,8 +2,9 @@
 import { FREE_CARD_LIMIT, FREE_DOC_LIMIT, PRO_CARD_LIMIT } from './constants';
 import { addDays, iso, isValidISO, monday, monthTitle, noon, parseISO, shortDate, weekRange, fileCount } from '../i18n/format';
 import { t, type Lang } from '../i18n';
-import { isCJK } from '../i18n/langs';
-import type { AppData, CalendarLink, CalendarSettings, CardSize, ListFilter, Media, Period, Settings, Task } from './types';
+import { isCJK, isLang } from '../i18n/langs';
+import type { AppData, CalendarLink, CalendarSettings, CardSize, ListFilter, Media, Period, Repeat, Settings, Task, TagColor } from './types';
+import { REMINDS, REPEATS, TAG_COLORS } from './types';
 
 export function uid() {
   const g = globalThis as { crypto?: { randomUUID?: () => string } };
@@ -103,6 +104,16 @@ export function currentTasks(data: AppData, list: ListFilter, period: Period, an
   });
 }
 
+/** Colour labels used on this board, in the fixed order (for the filter chips). */
+export function usedColors(tasks: readonly Task[]): TagColor[] {
+  return TAG_COLORS.filter((c) => tasks.some((x) => x.color === c));
+}
+
+/** The board filtered by a colour chip (null = all). */
+export function byColor<T extends { color?: TagColor }>(tasks: readonly T[], color: TagColor | null): T[] {
+  return color ? tasks.filter((x) => x.color === color) : [...tasks];
+}
+
 export function listCount(data: AppData, id: ListFilter) {
   return data.tasks.filter((task) => (id === 'done' ? task.done : !task.done && (id === 'all' || task.listId === id))).length;
 }
@@ -187,9 +198,13 @@ export function fileKindLabel(f: Media, lang: Lang) {
 }
 
 /** Second line on a card: "Сегодня · 3 файла". */
+/** «ежедневно» on the card, «Каждый день» in the task. */
+export const REPEAT_SHORT = { day: 'repeatDailyShort', week: 'repeatWeeklyShort', month: 'repeatMonthlyShort' } as const;
+export const REPEAT_LONG = { day: 'repeatDaily', week: 'repeatWeekly', month: 'repeatMonthly' } as const;
+
 export function cardSubtitle(task: Task, today: Date, lang: Lang) {
   const n = allFiles(task).length;
-  const parts = [whenLabel(task, today, lang), n > 1 || (!task.cover && n) ? fileCount(n, lang) : ''];
+  const parts = [whenLabel(task, today, lang), task.due && task.repeat ? t(REPEAT_SHORT[task.repeat], undefined, lang) : '', n > 1 || (!task.cover && n) ? fileCount(n, lang) : ''];
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -262,6 +277,12 @@ export function normaliseData(raw: unknown): AppData | null {
       cover: normaliseMedia(x.cover),
       files: Array.isArray(x.files) ? (x.files.map(normaliseMedia).filter(Boolean) as Media[]) : [],
       createdAt: Number(x.createdAt) || 0,
+      ...(typeof x.color === 'string' && (TAG_COLORS as readonly string[]).includes(x.color) ? { color: x.color as TagColor } : null),
+      ...(x.done === true && Number(x.doneAt) > 0 ? { doneAt: Number(x.doneAt) } : null),
+      // Repeat and reminder (1.2 step 5): a repeat only with a date, a reminder only with a time.
+      ...(isValidISO(x.due) && typeof x.repeat === 'string' && (REPEATS as readonly string[]).includes(x.repeat) ? { repeat: x.repeat as Repeat } : null),
+      ...(isValidISO(x.due) && x.repeat === 'month' && Number.isInteger(x.repeatDay) && (x.repeatDay as number) >= 29 && (x.repeatDay as number) <= 31 ? { repeatDay: x.repeatDay as number } : null),
+      ...(isValidISO(x.due) && isValidTime(x.time) && (REMINDS as readonly number[]).includes(x.remind as number) ? { remind: x.remind as number } : null),
     }))
     // Examples ticked off in 1.0.0 (3)/(4) landed in «Выполненные»; they are not real tasks.
     .filter((x) => !(x.demo && x.done));
@@ -277,6 +298,11 @@ export function normaliseData(raw: unknown): AppData | null {
     offerStartedAt: time(s.offerStartedAt),
     demoHintHidden: s.demoHintHidden === true || undefined,
     calendar: normaliseCalendar(s.calendar),
+    tourDone: s.tourDone === true || undefined,
+    openCamera: s.openCamera === true || undefined,
+    view: s.view === 'list' ? 'list' : undefined,
+    lang: isLang(s.lang) ? s.lang : undefined,
+    colorsOff: s.colorsOff === true || undefined,
   };
   for (const k of Object.keys(settings) as (keyof Settings)[]) if (settings[k] === undefined) delete settings[k];
   return { version: 1, lists, tasks, settings };

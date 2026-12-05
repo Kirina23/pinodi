@@ -1,6 +1,7 @@
 // Release guards: things that must be true in every build that leaves this folder.
 import { INTRO, INTRO_TOTAL_MS } from '../src/overlays/introTiming';
 import { readFileSync } from 'node:fs';
+import { PALETTE } from '../src/theme/palette';
 import { test, done, assert } from './_t';
 import { DEMO_PRO_ENABLED, PRODUCT_IDS, PRIVACY_URL, TERMS_URL } from '../src/purchases/config';
 import { kindOf, safeName, extOf } from '../src/storage/picked';
@@ -143,7 +144,9 @@ test('launch animation is short, matches the launch screen and respects Reduce M
   assert.ok(INTRO_TOTAL_MS <= 800, `launch animation ${INTRO_TOTAL_MS} ms`);
   const splash = app.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-splash-screen')[1];
   assert.equal(INTRO.iconPt, splash.imageWidth);
-  assert.ok(readFileSync('src/theme/tokens.ts', 'utf8').includes(`bg: '${splash.backgroundColor.toLowerCase()}'`), 'launch screen colour = board colour');
+  // Light and (1.2) dark: the launch screen has the board's colour, so there is no flash.
+  assert.equal(PALETTE.light.bg, splash.backgroundColor.toLowerCase(), 'launch screen colour = board colour');
+  assert.equal(PALETTE.dark.bg, splash.dark.backgroundColor.toLowerCase(), 'dark launch screen colour = dark board colour');
   assert.ok(src.includes('isReduceMotionEnabled'), 'Reduce Motion');
   assert.ok(!readFileSync('App.tsx', 'utf8').includes('hideAsync'), 'only LaunchIntro hides the splash');
 });

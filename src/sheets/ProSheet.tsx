@@ -19,7 +19,7 @@ import { activeIds, buy, environment, loadProducts, restore, type Product } from
 import { useScreen } from '../hooks/useScreen';
 import { useApp } from '../state/AppState';
 import { useUI, type ProReason } from '../state/UI';
-import { C } from '../theme/tokens';
+import { C, usePalette } from '../theme/tokens';
 import { DEMO_ASSETS } from '../storage/demoAssets';
 
 export function ProSheet({ reason }: { reason: ProReason }) {
@@ -120,7 +120,7 @@ export function ProSheet({ reason }: { reason: ProReason }) {
       <Tap key={p.id} style={[styles.plan, on && styles.planOn]} onPress={() => setSelected(p.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${label}, ${t(isYear ? 'perYear' : 'perMonth', { price: p.displayPrice })}${isYear && p.trialDays ? `, ${t('trialDays', { days: dayCount(p.trialDays, lang) })}` : ''}`} testID={`plan-${isYear ? 'year' : 'month'}`}>
         <View style={styles.planTop}>
           <T style={styles.planName}>{label}</T>
-          <View style={[styles.radio, on && styles.radioOn]}>{on ? <Icon name="check" size={12} color="#fff" weight="bold" /> : null}</View>
+          <View style={[styles.radio, on && styles.radioOn]}>{on ? <Icon name="check" size={12} color={C.bg} weight="bold" /> : null}</View>
         </View>
         <T style={styles.planPrice} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           {p.displayPrice}
@@ -223,6 +223,20 @@ export function ProSheet({ reason }: { reason: ProReason }) {
               {trial ? `${t('thenPrice', { price: chosenPrice })} ${t('cancelAnytime')}` : `${chosenPrice}. ${t('cancelAnytime')}`}
             </T>
           ) : null}
+          {reason === 'limit' ? (
+            // All 10 open places are taken: the free way out, right under the offer (1.2).
+            <Btn
+              kind="quiet"
+              title={t('freeUpRoom')}
+              onPress={() => {
+                ui.closeAll();
+                ui.openList('all');
+                setTimeout(() => ui.toast(t('freeUpHint')), 350);
+              }}
+              style={{ marginTop: 4 }}
+              testID="pro-free-up"
+            />
+          ) : null}
           <T style={styles.legal}>{t('autoRenew')}</T>
           <View style={styles.links}>
             <Tap onPress={() => Linking.openURL(TERMS_URL)} hitSlop={8} testID="pro-terms">
@@ -239,21 +253,6 @@ export function ProSheet({ reason }: { reason: ProReason }) {
           </View>
         </>
       )}
-      <Btn
-        kind="quiet"
-        icon="play"
-        title={t('proPreviewVideo')}
-        onPress={() =>
-          ui.openSheet({
-            name: 'video',
-            title: t('videoExampleTitle'),
-            media: { id: 'pro-video-example', name: t('videoExampleName'), kind: 'video', mime: 'video/mp4', uri: 'demo:example', size: 0, width: 640, height: 360, duration: 4, poster: DEMO_ASSETS.brand ? 'demo:brand' : undefined },
-            back: { name: 'pro', reason },
-          })
-        }
-        style={{ marginTop: 6 }}
-        testID="pro-video-example"
-      />
       {showDiag ? (
         <T style={styles.diag} testID="pro-diag">
           Store · {products?.length ?? 0}/{PLAN_IDS.length} · {env}
@@ -265,9 +264,10 @@ export function ProSheet({ reason }: { reason: ProReason }) {
 
 // Three little cards fanned out: a photo, a text card, a video — what Pro lets you keep without limits.
 export function ProHero({ compact }: { compact: boolean }) {
+  const pal = usePalette();
   return (
     <View style={[styles.hero, compact && styles.heroCompact]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <LinearGradient colors={['#efe6d1', '#f6f1e5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[pal.heroA, pal.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <View style={[styles.heroRow, compact && { transform: [{ scale: 0.78 }] }]}>
         <View style={[styles.mini, { transform: [{ rotate: '-9deg' }, { translateY: 8 }] }]}>
           <Image source={DEMO_ASSETS.journal} style={StyleSheet.absoluteFill} contentFit="cover" />
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
   hero: { height: 132, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   heroCompact: { height: 100 },
   heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  mini: { marginHorizontal: -5, width: 78, height: 98, borderRadius: 15, overflow: 'hidden', backgroundColor: C.soft, borderWidth: 2, borderColor: '#fff', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 5 } },
+  mini: { marginHorizontal: -5, width: 78, height: 98, borderRadius: 15, overflow: 'hidden', backgroundColor: C.soft, borderWidth: 2, borderColor: C.card, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 5 } },
   miniText: { backgroundColor: C.card, width: 86, height: 106, borderColor: C.line, borderWidth: 1 },
   miniTextBox: { position: 'absolute', left: 8, right: 8, top: 30, bottom: 12, alignItems: 'center', justifyContent: 'center' },
   miniCheck: { position: 'absolute', top: 6, right: 6, width: 18, height: 18, borderRadius: 9, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
   planSub: { fontSize: 12, color: C.muted, marginTop: 6 },
   trialChip: { alignSelf: 'flex-start', marginTop: 8, backgroundColor: C.soft, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 },
   trialText: { fontSize: 11, fontWeight: '600' },
-  badge: { position: 'absolute', top: -11, left: 12, backgroundColor: C.ink, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 3 },
+  badge: { position: 'absolute', top: -11, left: 12, backgroundColor: C.badge, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 3 },
   badgeText: { color: '#f0cf86', fontSize: 11, fontWeight: '700' },
   cta: { marginTop: 16, borderRadius: 18, overflow: 'hidden' },
   ctaBtn: { minHeight: 56, borderRadius: 18 },

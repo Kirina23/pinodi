@@ -19,7 +19,7 @@ import { mediaSource } from '../storage/media';
 import { useApp } from '../state/AppState';
 import { useActions } from '../state/actions';
 import { useUI, type CtxMenuState } from '../state/UI';
-import { C } from '../theme/tokens';
+import { C, useScheme } from '../theme/tokens';
 
 const MENU_W = 250;
 const ROW_H = 46;
@@ -30,6 +30,7 @@ export function ContextMenuHost() {
   const act = useActions();
   const scr = useScreen();
   const lang = getLang();
+  const scheme = useScheme();
   const a = useRef(new Animated.Value(0)).current;
   // Zoom of the full-screen layer: JS-driven (set from the gesture), used for the dark backdrop and
   // the corners; the menu fades on its own native value when zooming starts / ends.
@@ -123,8 +124,8 @@ export function ContextMenuHost() {
   return (
     <View style={StyleSheet.absoluteFill} testID="ctx-menu">
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: a }]}>
-        <BlurView intensity={28} tint="light" style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(23,23,19,0.18)' }]} />
+        <BlurView intensity={28} tint={scheme} style={StyleSheet.absoluteFill} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: C.ctxDim }]} />
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel={t('close')} testID="ctx-backdrop" />
       </Animated.View>
       {src ? (
@@ -166,7 +167,7 @@ export function ContextMenuHost() {
         accessibilityRole="menu"
         testID="ctx-actions"
       >
-        <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+        <BlurView intensity={60} tint={scheme} style={StyleSheet.absoluteFill} />
         {items.map((it, i) => (
           <Tap key={it.testID} style={[styles.row, i > 0 && styles.sep]} onPress={it.onPress} accessibilityRole="menuitem" accessibilityLabel={it.label} testID={it.testID}>
             <T style={[styles.rowText, it.danger && { color: C.danger }]}>{it.label}</T>
@@ -184,8 +185,8 @@ const styles = StyleSheet.create({
   textPreviewBox: { position: 'absolute', left: 16, right: 16, alignItems: 'center', justifyContent: 'center' },
   textSub: { position: 'absolute', left: 16, right: 16, bottom: 13, textAlign: 'center', fontSize: 12, lineHeight: 15, color: C.muted },
   // iOS context menu: 250 wide, 13pt radius, translucent white, hairline separators.
-  menu: { position: 'absolute', width: MENU_W, borderRadius: 14, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.72)', shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 10 } },
+  menu: { position: 'absolute', width: MENU_W, borderRadius: 14, overflow: 'hidden', backgroundColor: C.menuGlass, shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 10 } },
   row: { height: ROW_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-  sep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(60,60,67,0.29)' },
+  sep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.menuSep },
   rowText: { fontSize: 17, letterSpacing: -0.4 },
 });

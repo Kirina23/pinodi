@@ -1,7 +1,7 @@
 // Shared building blocks, each matching a CSS class from the prototype.
 import React, { useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
-import { C, SANS, SERIF } from '../theme/tokens';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { C, SANS, SERIF, usePalette } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
 import { haptic, type HapticKind } from '../state/haptic';
 
@@ -107,11 +107,11 @@ export function SheetTitle({ title, onClose, closeLabel }: { title: string; onCl
 }
 
 /** .action-row: icon · label · small note (right), 60pt high, hairline on top. */
-export function ActionRow({ icon, label, note, onPress, danger, first, right, testID, selected }: { icon: IconName; label: string; note?: string; onPress: () => void; danger?: boolean; first?: boolean; right?: React.ReactNode; testID?: string; selected?: boolean }) {
+export function ActionRow({ icon, label, note, onPress, danger, first, right, testID, selected }: { icon?: IconName; label: string; note?: string; onPress: () => void; danger?: boolean; first?: boolean; right?: React.ReactNode; testID?: string; selected?: boolean }) {
   const color = danger ? C.danger : C.ink;
   return (
     <Tap onPress={onPress} testID={testID} accessibilityLabel={note ? `${label}, ${note}` : label} accessibilityState={selected === undefined ? undefined : { selected }} style={[s.actionRow, first && { borderTopWidth: 0 }]}>
-      <Icon name={icon} size={22} color={color} />
+      {icon ? <Icon name={icon} size={22} color={color} /> : null}
       {note && stackNote(label, note) ? (
         // A long note (other languages) goes under the label, so the label is never squeezed.
         <View style={s.actionStack}>
@@ -224,3 +224,19 @@ export const s = StyleSheet.create({
   input: { borderWidth: 1, borderColor: C.line, borderRadius: 14, minHeight: 48, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: C.card, fontSize: 16, color: C.ink, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   textarea: { minHeight: 65, lineHeight: 23, textAlignVertical: 'top' },
 });
+
+/** A settings switch in the app's colours, in light and dark mode (it only shows; the row toggles). */
+export function ThemedSwitch({ value, disabled, testID }: { value: boolean; disabled?: boolean; testID?: string }) {
+  const pal = usePalette();
+  return (
+    <Switch
+      value={value}
+      disabled={disabled}
+      trackColor={{ true: pal.switchOn, false: pal.switchOff }}
+      thumbColor="#ffffff"
+      {...({ activeThumbColor: '#ffffff' } as object)}
+      ios_backgroundColor={pal.switchOff}
+      testID={testID}
+    />
+  );
+}

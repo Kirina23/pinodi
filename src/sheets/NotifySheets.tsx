@@ -2,8 +2,8 @@
 // after the first own task — before iOS shows its own "Allow notifications?" dialog
 // (Apple recommends explaining first). Reminders are rare: at most one message a day.
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet, Switch, View } from 'react-native';
-import { Btn, SheetTitle, T, Tap } from '../components/ui';
+import { Linking, StyleSheet, View } from 'react-native';
+import { Btn, SheetTitle, T, Tap, ThemedSwitch } from '../components/ui';
 import { t } from '../i18n';
 import { DEFAULT_NOTIFY } from '../model/reminders';
 import type { NotifySettings } from '../model/types';
@@ -63,15 +63,7 @@ export function NotifySheet() {
           <T style={styles.note}>{note}</T>
         </View>
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Switch
-            value={on}
-            disabled={status === 'denied'}
-            trackColor={{ true: C.ink, false: '#d9d6cd' }}
-            thumbColor="#ffffff"
-            {...({ activeThumbColor: '#ffffff' } as object)}
-            ios_backgroundColor="#d9d6cd"
-            testID={`switch-${key}`}
-          />
+          <ThemedSwitch value={on} disabled={status === 'denied'} testID={`switch-${key}`} />
         </View>
       </Tap>
     );
@@ -152,7 +144,7 @@ const styles = StyleSheet.create({
   hourOn: { backgroundColor: C.ink },
   hourText: { fontSize: 14, fontWeight: '500' },
   footer: { fontSize: 12, lineHeight: 17, color: C.muted, textAlign: 'center', marginTop: 18 },
-  banner: { backgroundColor: '#fff1cc', borderRadius: 14, padding: 14, marginBottom: 16 },
-  bannerText: { fontSize: 13, lineHeight: 19, color: '#5e4c24' },
+  banner: { backgroundColor: C.warnBg, borderRadius: 14, padding: 14, marginBottom: 16 },
+  bannerText: { fontSize: 13, lineHeight: 19, color: C.warnText },
   askText: { fontSize: 15, lineHeight: 22, color: C.muted, marginBottom: 20 },
 });

@@ -1,8 +1,11 @@
-// The time row under the date ("Время: 14:30" or "Добавить время") and the two small
-// buttons under the form: «Убрать дату», «Убрать время». Used by the task sheets and the editor.
+// The time row under the date ("Время: 14:30" or "Добавить время"), «Повтор» and «Напомнить»
+// (1.2 step 5) and the two small buttons under the form: «Убрать дату», «Убрать время».
+// Used by the task sheets and the editor.
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { getLang, t } from '../i18n';
-import { defaultTime } from '../model/logic';
+import { defaultTime, REPEAT_LONG } from '../model/logic';
+import { REMINDS, REPEATS, type Repeat } from '../model/types';
+import { OptionRow } from './ListPicker';
 import { C } from '../theme/tokens';
 import { TimeField } from './TimeField';
 import { FormRow, T, Tap } from './ui';
@@ -19,6 +22,19 @@ export function TimeRow({ due, time, onChange, testID }: { due: string; time?: s
       )}
     </FormRow>
   );
+}
+
+const REMIND_NAME = { 0: 'remindAt0', 10: 'remindAt10', 60: 'remindAt60', 1440: 'remindAt1440', [-1]: 'remindNone' } as const;
+
+export function RepeatRow({ value, onChange, testID }: { value?: Repeat; onChange: (v: Repeat | undefined) => void; testID: string }) {
+  const options = [{ id: '' as const, name: t('repeatNone'), key: 'none' }, ...REPEATS.map((r) => ({ id: r, name: t(REPEAT_LONG[r]) }))];
+  return <OptionRow<Repeat | ''> icon="repeat" label={t('repeatLabel')} options={options} value={value ?? ''} onChange={(v) => onChange(v || undefined)} testID={testID} />;
+}
+
+/** Only for a task with a time. Unset = at the time (as in 1.0). */
+export function RemindRow({ value, onChange, testID }: { value?: number; onChange: (v: number) => void; testID: string }) {
+  const options = REMINDS.map((m) => ({ id: m as number, name: t(REMIND_NAME[m]), key: m < 0 ? 'none' : String(m) }));
+  return <OptionRow<number> icon="bell" label={t('remindLabel')} options={options} value={value ?? 0} onChange={onChange} testID={testID} />;
 }
 
 export function WhenChips({ time, onRemoveDate, onRemoveTime, testID, style }: { time?: string; onRemoveDate: () => void; onRemoveTime: () => void; testID: string; style?: StyleProp<ViewStyle> }) {

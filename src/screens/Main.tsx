@@ -13,8 +13,15 @@ import { TaskCard } from '../components/TaskCard';
 import { Btn, IconButton, T, Tap, serif } from '../components/ui';
 import { useScreen } from '../hooks/useScreen';
 import { getLang, t } from '../i18n';
-import { SIDEBAR, boardColumns, boardHeight, boardZones, cardLayout, hitCard, sideBarPlan, sideBarRight, visibleIds, type CardBox, type SidePlan } from '../model/layout';
-import { allTitle, currentTasks, emptyKind, listCount, pageTitle, rangeText, todayNoon } from '../model/logic';
+import { SIDEBAR, boardColumns, boardHeight, boardZones, cardLayout, hitCard, listBoxes, sideBarInStrip, sideBarPlan, sideBarRight, sideBarStripTop, visibleIds, type CardBox, type SidePlan } from '../model/layout';
+import { Swipe, closeOpenSwipe, type SwipeAction, type SwipeKind } from '../components/Swipe';
+import { isRepeating } from '../model/repeat';
+import { TaskRow } from '../components/TaskRow';
+import { TagDot, COLOR_NAME } from '../components/ColorPicker';
+import { useReservedRegions } from 'react-native-reserved-regions';
+import { tourRef } from '../state/tourTargets';
+import { allTitle, byColor, currentTasks, emptyKind, listCount, pageTitle, rangeText, todayNoon, usedColors } from '../model/logic';
+import type { TagColor, Task } from '../model/types';
 import { useApp } from '../state/AppState';
 import { haptic, useActions } from '../state/actions';
 import { useUI } from '../state/UI';
@@ -26,15 +33,23 @@ const GAP = 12;
 /** iPhone Duo side bar: what is in it, where it is, and how much room the header and board leave for it. */
 function useSide() {
   const scr = useScreen();
+  const regions = useReservedRegions();
   const headTop = (scr.short ? 12 : 8) + scr.insets.top;
-  const top = headTop - SIDEBAR.pad;
   const bottom = Math.max(16, scr.insets.bottom + 8);
   // Apple: the inner display held upright (portrait) keeps the usual bars at the top and bottom.
   const vertical = scr.duo && !(scr.duoInner && scr.height > scr.width);
+  const outside = scr.width - scr.appLeft - scr.appWidth;
+  const edge = scr.insets.right - outside;
+  const inStrip = sideBarInStrip(scr.insets.right);
+  // The camera (and the Dynamic Island when a Live Activity grows it) sits at the top of the strip.
+  const camera = regions
+    .filter((r) => r.kind === 'occlusion' && r.frame.x + r.frame.width > scr.width - scr.insets.right)
+    .reduce<number | null>((m, r) => Math.max(m ?? 0, r.frame.y + r.frame.height), null);
+  const top = inStrip ? sideBarStripTop(camera) : headTop - SIDEBAR.pad;
   const plan: SidePlan | null = vertical ? sideBarPlan(scr.height - top - bottom) : null;
-  const edge = scr.insets.right - (scr.width - scr.appLeft - scr.appWidth);
-  const right = sideBarRight(edge);
-  const padRight = plan ? right + SIDEBAR.width + SIDEBAR.toBoard - (scr.width - scr.appLeft - scr.appWidth) : scr.padRight;
+  const right = sideBarRight(inStrip ? scr.insets.right : edge) - (inStrip ? outside : 0);
+  // In the strip the bar takes no width from the board: the board only keeps clear of the strip.
+  const padRight = !plan ? scr.padRight : inStrip ? edge + SIDEBAR.toBoard : right + SIDEBAR.width + SIDEBAR.toBoard - outside;
   return { plan, top, bottom, right, padRight, headTop };
 }
 
@@ -140,7 +155,8 @@ export function Main() {
       </T>
     </Pressable>
   );
-  const editButton = <EditButton />;
+  // «Edit» changes card sizes and order: the grid only (1.2: not in the list view).
+  const editButton = data.settings.view === 'list' ? null : <EditButton />;
   const actions = ui.layout ? null : (
     <>
       {showPill ? <ProPill onPress={openPro} compact={scr.narrow} pro={app.pro} timer={offerOn ? countdown(offerLeft(data.settings, now)) : undefined} /> : null}
@@ -215,7 +231,30 @@ function Board() {
   const side = useSide();
   const padRight = side.padRight;
   const today = todayNoon();
-  const items = useMemo(() => currentTasks(app.data, ui.list, ui.period, ui.anchor), [app.data, ui.list, ui.period, ui.anchor]);
+  const all = useMemo(() => currentTasks(app.data, ui.list, ui.period, ui.anchor), [app.data, ui.list, ui.period, ui.anchor]);
+  // Colour chips (1.2 step 4): only the colours used on this board; a chip whose colour is gone is off.
+  // Colour labels can be turned off in the menu: then no chips and no dots (the colours stay saved).
+  const colorsOn = !app.data.settings.colorsOff;
+  const colors = useMemo(() => (colorsOn ? usedColors(all) : []), [all, colorsOn]);
+  const chip = ui.color && colors.includes(ui.color) ? ui.color : null;
+  const items = useMemo(() => byColor(all, chip), [all, chip]);
+  const listView = app.data.settings.view === 'list';
+  // Swipe buttons (1.2, like Notes): right — complete (on «Выполненные»: bring back); left, in the list — share, list, delete.
+  const leadAction: SwipeAction = ui.list === 'done' ? { kind: 'done', icon: 'undo', label: t('ctxRestore'), color: SWIPE_COLORS.restore } : { kind: 'done', icon: 'check', label: t('ctxComplete'), color: SWIPE_COLORS.done };
+  const trailActions: SwipeAction[] = [
+    { kind: 'share', icon: 'share', label: t('ctxShare'), color: SWIPE_COLORS.share },
+    { kind: 'list', icon: 'folder', label: t('list'), color: SWIPE_COLORS.list },
+    { kind: 'delete', icon: 'trash', label: t('ctxDelete'), color: SWIPE_COLORS.delete },
+  ];
+  const swipeAction = (task: Task, kind: SwipeKind) => {
+    if (kind === 'done') act.toggleDone(task.id, undefined, true);
+    else if (kind === 'share') act.shareTasks([task], task.title || (!task.cover && task.files[0] ? task.files[0].name : t('untitled')));
+    else if (kind === 'list') ui.openSheet({ name: 'moveTask', id: task.id });
+    else act.deleteTask(task.id);
+  };
+  useEffect(() => {
+    if (listView && ui.layout) ui.setLayout(false);
+  }, [listView, ui.layout, ui]);
 
   const width = Math.max(100, scr.appWidth - scr.padLeft - padRight);
   const book = scr.fold?.dir === 'vertical' ? scr.fold : null;
@@ -223,8 +262,10 @@ function Board() {
   // iPad / Duo: ~230 pt per column (even on Duo landscape). iPhone in landscape: 4 instead of 3,
   // so more than one row fits on the short screen. iPhone portrait: the prototype's rule.
   const columns = zones.length > 1 ? undefined : scr.board ? boardColumns(width, scr.duoInner && scr.width > scr.height) : scr.short && width >= 700 ? 4 : undefined;
-  const boxes = useMemo(() => cardLayout(items, width, GAP, zones, columns), [items, width, zones, columns]);
+  const boxes = useMemo(() => (listView ? listBoxes(items, width) : cardLayout(items, width, GAP, zones, columns)), [listView, items, width, zones, columns]);
   const byId = useMemo(() => new Map(boxes.map((b) => [b.id, b])), [boxes]);
+  // The tour points at the first card on the board (top left) and its circle.
+  const firstId = useMemo(() => [...boxes].sort((a, b) => a.y - b.y || a.x - b.x)[0]?.id, [boxes]);
   const height = boardHeight(boxes);
 
   // Only render cards near the screen (boards can hold 2000 cards).
@@ -239,7 +280,7 @@ function Board() {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     scrollY.current = 0;
     setWin(0);
-  }, [ui.list, ui.period, ui.anchor]);
+  }, [ui.list, ui.period, ui.anchor, chip, listView]);
 
   // ── Drag to reorder (layout mode) ──
   const [dragId, setDragId] = useState<string | null>(null);
@@ -359,6 +400,7 @@ function Board() {
         showsVerticalScrollIndicator={false}
         scrollEnabled={!dragId && !pinching}
         scrollEventThrottle={16}
+        onScrollBeginDrag={closeOpenSwipe}
         onLayout={() => scrollRef.current?.measureInWindow((_x, y, _w, h) => (viewport.current = { top: y, height: h }))}
         onScroll={(e) => {
           const y = e.nativeEvent.contentOffset.y;
@@ -397,13 +439,32 @@ function Board() {
             <IconButton icon="close" label={t('hideHint')} plain iconSize={15} onPress={() => app.updateSettings({ demoHintHidden: true })} testID="demo-hint-close" />
           </View>
         ) : null}
+        {!ui.layout && colors.length ? <ColorChips colors={colors} value={chip} onChange={ui.setColor} /> : null}
         <View style={{ height, position: 'relative' }} onLayout={(e) => (boardY.current = e.nativeEvent.layout.y)} testID="board">
           {items.map((task) => {
             const b = byId.get(task.id);
             if (!b || (!visible.has(task.id) && task.id !== dragId)) return null;
+            const first = task.id === firstId;
             return (
-              <View key={task.id} style={{ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h }}>
+              <View key={task.id} style={{ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h }} ref={first ? tourRef('card') : undefined} collapsable={false}>
+                <Swipe width={b.w} height={b.h} radius={listView ? 16 : 20} lead={leadAction} trail={listView ? trailActions : undefined} disabled={ui.layout || !!dragId || ui.completing.has(task.id)} stays={!task.done && !task.demo && isRepeating(task)} onAction={(k) => swipeAction(task, k)} testID={`swipe-${task.id}`}>
+                  {listView ? (
+                    <TaskRow
+                      tourCheck={first}
+                      task={task}
+                      w={b.w}
+                      h={b.h}
+                      today={today}
+                      completing={ui.completing.has(task.id)}
+                      doneBoard={ui.list === 'done'}
+                      noTag={!colorsOn}
+                      onOpen={() => act.openTask(task.id)}
+                      onLongPress={() => openCtx(task.id)}
+                      onCheck={() => act.toggleDone(task.id)}
+                    />
+                  ) : (
                 <TaskCard
+                  tourCheck={first}
                   task={task}
                   w={b.w}
                   h={b.h}
@@ -412,6 +473,7 @@ function Board() {
                   completing={ui.completing.has(task.id)}
                   dragging={dragId === task.id}
                   doneBoard={ui.list === 'done'}
+                  noTag={!colorsOn}
                   onOpen={() => act.openTask(task.id)}
                   onLongPress={() => openCtx(task.id)}
                   onCheck={() => act.toggleDone(task.id)}
@@ -425,6 +487,8 @@ function Board() {
                   moveHandlers={moveHandlers(task.id)}
                   onMoveAction={(n) => moveByStep(task.id, n)}
                 />
+                  )}
+                </Swipe>
               </View>
             );
           })}
@@ -443,6 +507,24 @@ function Board() {
         </Animated.View>
       ) : null}
     </View>
+  );
+}
+
+// Colour chips above the board (1.2 step 4, table №3: «color filter pills so 10+ cards stay
+// scannable»): «All» and one chip per colour used here. Words next to the dots — clearer than dots.
+function ColorChips({ colors, value, onChange }: { colors: TagColor[]; value: TagColor | null; onChange: (c: TagColor | null) => void }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.chipsIn} testID="color-chips">
+      <Tap style={[styles.chip, !value && styles.chipOn]} onPress={() => onChange(null)} accessibilityRole="button" accessibilityState={{ selected: !value }} testID="chip-all">
+        <T style={[styles.chipText, !value && styles.chipTextOn]}>{t('filterAll')}</T>
+      </Tap>
+      {colors.map((c) => (
+        <Tap key={c} style={[styles.chip, value === c && styles.chipOn]} onPress={() => onChange(value === c ? null : c)} accessibilityRole="button" accessibilityState={{ selected: value === c }} accessibilityLabel={t('filterBy', { color: t(COLOR_NAME[c]) })} testID={`chip-${c}`}>
+          <TagDot color={c} size={10} />
+          <T style={[styles.chipText, value === c && styles.chipTextOn]}>{t(COLOR_NAME[c])}</T>
+        </Tap>
+      ))}
+    </ScrollView>
   );
 }
 
@@ -532,7 +614,7 @@ function Fab() {
   const bottom = Math.max(24, scr.insets.bottom + 10);
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill]}>
-      <View style={{ position: 'absolute', right, bottom }}>
+      <View style={{ position: 'absolute', right, bottom }} ref={tourRef('add')} collapsable={false}>
         <AddButton onPress={act.openAdd} size={64} floating />
       </View>
     </View>
@@ -545,6 +627,7 @@ function EditButton() {
   const ui = useUI();
   const on = ui.layout;
   return (
+    <View ref={tourRef('edit')} collapsable={false}>
     <Tap
       style={[styles.editButton, on && styles.editOn]}
       onPress={() => {
@@ -558,6 +641,7 @@ function EditButton() {
         {on ? t('finish') : t('editCards')}
       </T>
     </Tap>
+    </View>
   );
 }
 
@@ -598,13 +682,24 @@ function SideBar({ plan, top, bottom, right, title }: { plan: SidePlan; top: num
       {group(plan.top.map((k) => topButtons[k]))}
       <View style={{ alignItems: 'center', gap: SIDEBAR.margin }}>
         {group(plan.quick.map((k) => quickButtons[k]))}
-        <AddButton onPress={act.openAdd} size={SIDEBAR.plus} floating />
+        <View ref={tourRef('add')} collapsable={false}>
+          <AddButton onPress={act.openAdd} size={SIDEBAR.plus} floating />
+        </View>
       </View>
     </View>
   );
 }
 
+/** Swipe buttons: the system colours Notes uses (white icons on them in light and dark). */
+const SWIPE_COLORS = { done: '#34c759', restore: '#8e8e93', share: '#3f8ef5', list: '#7b7bf5', delete: '#eb4e4d' } as const;
+
 const styles = StyleSheet.create({
+  chips: { marginBottom: 12, marginHorizontal: -4, flexGrow: 0 },
+  chipsIn: { gap: 8, paddingHorizontal: 4 },
+  chip: { height: 34, paddingHorizontal: 14, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  chipOn: { backgroundColor: C.ink, borderColor: C.ink },
+  chipText: { fontSize: 14, color: C.ink },
+  chipTextOn: { color: C.bg, fontWeight: '600' },
   side: { position: 'absolute', justifyContent: 'space-between', alignItems: 'center' },
   // Like the system vertical bar: one rounded column of plain icon buttons.
   sideGroup: { width: SIDEBAR.width, alignItems: 'center', gap: SIDEBAR.gap, paddingVertical: SIDEBAR.pad, borderRadius: SIDEBAR.width / 2, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
@@ -624,7 +719,8 @@ const styles = StyleSheet.create({
   // Long title on a small screen: its own line under the buttons.
   titleRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
   // Invisible copy of the title at full size, laid out without a width limit, to know its natural width.
-  titleMeasure: { position: 'absolute', left: 0, top: -400, width: 4000, alignItems: 'flex-start', opacity: 0 },
+  // It sits off to the left: on the web anything past the right edge makes the whole page scroll sideways.
+  titleMeasure: { position: 'absolute', left: -4400, top: -400, width: 4000, alignItems: 'flex-start', opacity: 0 },
   // .head h1{font:400 36px/1.12 var(--serif);letter-spacing:-1px}
   h1: { ...serif, fontSize: 36, lineHeight: 40.3, letterSpacing: -1, flexShrink: 1 },
   titlePress: { flexShrink: 1, minHeight: 44, justifyContent: 'center' },
@@ -675,7 +771,7 @@ const styles = StyleSheet.create({
   // floating "+" over photos needs a clearer shadow than the tab-bar one
   fab: { shadowOpacity: 0.22, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
   // .storage-alert{background:#fff1cc;font-size:12px;padding:8px 20px;color:#5e4c24}
-  storageAlert: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, backgroundColor: '#fff1cc', paddingHorizontal: 20, paddingBottom: 8 },
-  storageText: { fontSize: 12, lineHeight: 17, color: '#5e4c24' },
+  storageAlert: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, backgroundColor: C.warnBg, paddingHorizontal: 20, paddingBottom: 8 },
+  storageText: { fontSize: 12, lineHeight: 17, color: C.warnText },
   titleChevron: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center', marginLeft: 4, marginTop: 4 },
 });

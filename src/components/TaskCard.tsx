@@ -3,9 +3,11 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type GestureResponderHandlers } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type GestureResponderHandlers } from 'react-native';
+import { CHECK_MOTION, LEAVE } from '../model/checkMotion';
+import { CheckMark } from './CheckMark';
 import { getLang, t } from '../i18n';
-import { durationLabel } from '../i18n/format';
+import { durationLabel, shortDate } from '../i18n/format';
 import { cardSubtitle, fileKindLabel } from '../model/logic';
 import { TEXT_CARD, textCardBoxFor } from '../model/textFit';
 import type { Task } from '../model/types';
@@ -13,7 +15,9 @@ import { mediaSource } from '../storage/media';
 import { C } from '../theme/tokens';
 import { Icon } from './Icon';
 import { CardText } from './CardText';
+import { TagDot } from './ColorPicker';
 import { T, Tap } from './ui';
+import { tourRef } from '../state/tourTargets';
 
 export interface CardProps {
   task: Task;
@@ -23,10 +27,14 @@ export interface CardProps {
   layout: boolean;
   /** Check is playing its animation; the card shows the new state and fades out. */
   completing?: boolean;
+  /** Colour labels are off in the menu: no dot. */
+  noTag?: boolean;
   /** This card is being dragged (the board shows a ghost instead). */
   dragging?: boolean;
   /** Static copy (drag ghost / share picture): no buttons react. */
   ghost?: boolean;
+  /** The first card on the board: the tour (1.2) points at its circle. */
+  tourCheck?: boolean;
   /** On the «Выполнено» board: the corner says «Вернуть» in words instead of a filled tick. */
   doneBoard?: boolean;
   onOpen?: () => void;
@@ -47,14 +55,15 @@ export function TaskCard(p: CardProps) {
   const cover = task.cover;
   const img = cover ? mediaSource(cover.kind === 'video' ? cover.poster : cover.uri) : null;
   const textOnly = !cover;
-  const sub = cardSubtitle(task, p.today, lang);
+  // On «Done» (1.2): when it was completed, instead of its date.
+  const sub = p.doneBoard && task.doneAt ? t('doneOn', { date: shortDate(new Date(task.doneAt), lang) }) : cardSubtitle(task, p.today, lang);
   const shownDone = p.completing ? !task.done : task.done;
 
   // .task.completing{opacity:0;transform:scale(.96);transition:opacity .3s ease .65s,transform .3s ease .65s}
   const fade = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (p.completing) {
-      Animated.timing(fade, { toValue: 0, duration: 300, delay: 650, useNativeDriver: true }).start();
+      Animated.timing(fade, { toValue: 0, duration: CHECK_MOTION.leaveMs, delay: CHECK_MOTION.leaveDelay, easing: Easing.bezier(0.5, 0, 0.75, 0), useNativeDriver: true }).start();
     } else fade.setValue(1);
   }, [p.completing, fade]);
 
@@ -141,7 +150,7 @@ export function TaskCard(p: CardProps) {
       {...pinchProps}
       style={[
         styles.card,
-        { width: p.w, height: p.h, opacity: p.dragging ? 0.18 : fade, transform: [{ scale: Animated.multiply(fade.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }), press) }] },
+        { width: p.w, height: p.h, opacity: p.dragging ? 0.18 : fade.interpolate({ inputRange: LEAVE.input, outputRange: LEAVE.opacity }), transform: [{ translateY: fade.interpolate({ inputRange: LEAVE.input, outputRange: LEAVE.translateY }) }, { scale: Animated.multiply(fade.interpolate({ inputRange: LEAVE.input, outputRange: LEAVE.scale }), press) }] },
         textOnly && styles.textCard,
       ]}
       pointerEvents={p.ghost ? 'none' : p.completing ? 'none' : 'auto'}
@@ -203,6 +212,11 @@ export function TaskCard(p: CardProps) {
         ) : null}
       </Pressable>
 
+      {task.color && !layout && !p.noTag ? (
+        <View style={[styles.tag, (cover?.kind === 'video' || (textOnly && task.files.length > 0)) && { top: 40 }]} pointerEvents="none">
+          <TagDot color={task.color} size={12} ring={!!img} testID={`tag-${task.id}`} />
+        </View>
+      ) : null}
       {!layout && p.doneBoard ? (
         // «Выполнено» board: «Вернуть» in words — clearer than taking the tick off.
         <Tap style={styles.restorePill} onPress={p.onCheck} disabled={p.ghost} scale accessibilityLabel={t('restoreNamed', { name })} testID={`restore-${task.id}`}>
@@ -212,20 +226,17 @@ export function TaskCard(p: CardProps) {
           </T>
         </Tap>
       ) : !layout ? (
-        <Tap
+        <CheckMark
+          kind="card"
           style={styles.check}
+          done={shownDone}
+          play={!!p.completing && shownDone}
           onPress={p.onCheck}
           disabled={p.ghost}
-          scale
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: shownDone }}
-          accessibilityLabel={shownDone ? t('restoreNamed', { name }) : t('completeNamed', { name })}
+          label={shownDone ? t('restoreNamed', { name }) : t('completeNamed', { name })}
+          measureRef={p.tourCheck ? tourRef('check') : undefined}
           testID={`check-${task.id}`}
-        >
-          <View style={[styles.checkInner, shownDone && styles.checkInnerDone]}>
-            {shownDone ? <Icon name="check" size={16} color="#fff" weight="bold" bounceKey={p.completing ? task.id : undefined} /> : <View style={styles.ring} />}
-          </View>
-        </Tap>
+        />
       ) : (
         <>
           <View pointerEvents="none" style={styles.layoutOutline} />
@@ -286,15 +297,12 @@ const styles = StyleSheet.create({
   // .task .file-kind — top-left, clear of the check button.
   fileKind: { position: 'absolute', left: 16, top: 20, right: 56, fontSize: 11, fontWeight: '600', color: C.muted, letterSpacing: 0.55 },
   // «Вернуть» on the done board: a white pill in the corner, 44 pt high to tap.
-  restorePill: { position: 'absolute', top: 6, right: 6, height: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.94)', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
+  restorePill: { position: 'absolute', top: 6, right: 6, height: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 22, backgroundColor: C.dot, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   restoreText: { fontSize: 13, fontWeight: '600', color: C.ink },
-  // .check{top:6px;right:6px;width:44px;height:44px} .check-inner{30px white circle, shadow 0 1px 7px #0001}
+  // .check{top:6px;right:6px;width:44px;height:44px}; the circle itself: CheckMark
   check: { position: 'absolute', top: 6, right: 6, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  checkInner: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 3.5, shadowOffset: { width: 0, height: 1 } },
-  // .check.checked .check-inner{background:#151513;border:4px solid #fff}
-  checkInnerDone: { backgroundColor: C.checkDone, borderWidth: 4, borderColor: '#fff' },
-  // .check-inner:before{width:20px;height:20px;border:1.5px solid #181818;border-radius:50%}
-  ring: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: C.checkInk },
+  // Colour label: top left, clear of the check (top right) and the video badge.
+  tag: { position: 'absolute', left: 12, top: 12 },
   // .video-badge{left:12px;top:12px;background:#1818169e;border-radius:10px;padding:5px 7px;font-size:12px}
   noPoster: { ...StyleSheet.absoluteFill, backgroundColor: '#22231f', alignItems: 'center', justifyContent: 'center' },
   videoBadge: { position: 'absolute', left: 12, top: 12, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(24,24,22,0.62)', borderRadius: 10, paddingVertical: 5, paddingHorizontal: 7 },
@@ -305,12 +313,12 @@ const styles = StyleSheet.create({
   layoutOutline: { ...StyleSheet.absoluteFill, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.47)' },
   // .move-handle{left:5px;top:5px;44px} span{32px white circle, shadow 0 1px 8px #0002}
   moveHandle: { position: 'absolute', left: 5, top: 5, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  handleDot: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.13, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
+  handleDot: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.13, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   // .card-delete{right:6px;top:6px} span{30px white circle; color:var(--danger)}
   deleteBtn: { position: 'absolute', right: 6, top: 6, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  deleteDot: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 3.5, shadowOffset: { width: 0, height: 1 } },
+  deleteDot: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 3.5, shadowOffset: { width: 0, height: 1 } },
   // .size-tools{bottom:5px;left:7px;right:5px}  .size-steps{background:#fffc;border-radius:12px}
   sizeTools: { position: 'absolute', left: 7, right: 5, bottom: 5, flexDirection: 'row' },
-  sizeSteps: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.8)', borderRadius: 12 },
+  sizeSteps: { flexDirection: 'row', backgroundColor: C.glass, borderRadius: 12 },
   sizeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

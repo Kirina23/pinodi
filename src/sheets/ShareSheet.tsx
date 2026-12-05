@@ -112,7 +112,7 @@ export function ShareBoard({ items, title, range, onImagesReady }: { items: Task
         );
       })}
       <T style={[styles.footer, { left: pad }]} maxFontSizeMultiplier={1}>
-        {t('boardFooter')}
+        {t('sentFrom')}
       </T>
     </View>
   );
@@ -210,7 +210,8 @@ const styles = StyleSheet.create({
   cardTitle: { color: '#fff', fontSize: 30 * K, lineHeight: 34 * K, fontWeight: '500' },
   due: { color: 'rgba(255,255,255,0.87)', fontSize: 22 * K, lineHeight: 28 * K, marginTop: 4 * K },
   check: { position: 'absolute', top: 16 * K, right: 16 * K, width: 42 * K, height: 42 * K, borderRadius: 21 * K, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  ring: { width: 28 * K, height: 28 * K, borderRadius: 14 * K, borderWidth: 2 * K, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' },
-  ringDone: { backgroundColor: C.ink },
+  // On the white check bubble: dark ink in both modes (like the board's check).
+  ring: { width: 28 * K, height: 28 * K, borderRadius: 14 * K, borderWidth: 2 * K, borderColor: C.checkInk, alignItems: 'center', justifyContent: 'center' },
+  ringDone: { backgroundColor: C.checkDone },
   footer: { position: 'absolute', bottom: 24 * K, fontSize: 20 * K, lineHeight: 26 * K, color: '#79786f' },
 });

@@ -1,6 +1,6 @@
 {
   "name": "snapdo",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "main": "index.ts",
   "dependencies": {
     "@react-native-community/datetimepicker": "9.2.1",
@@ -41,7 +41,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "tsx tests/format.test.ts && tsx tests/logic.test.ts && tsx tests/layout.test.ts && tsx tests/textFit.test.ts && tsx tests/reminders.test.ts && tsx tests/time.test.ts && tsx tests/calendarSync.test.ts && tsx tests/i18n.test.ts && tsx tests/release.test.ts",
+    "test": "tsx tests/format.test.ts && tsx tests/logic.test.ts && tsx tests/layout.test.ts && tsx tests/textFit.test.ts && tsx tests/reminders.test.ts && tsx tests/time.test.ts && tsx tests/repeat.test.ts && tsx tests/scan.test.ts && tsx tests/calendarSync.test.ts && tsx tests/i18n.test.ts && tsx tests/tour.test.ts && tsx tests/theme.test.ts && tsx tests/release.test.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "private": true

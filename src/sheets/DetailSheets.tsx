@@ -4,10 +4,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Share, StyleSheet, TextInput, View } from 'react-native';
 import { DateField } from '../components/DateField';
-import { TimeRow, WhenChips } from '../components/WhenRows';
+import { RemindRow, RepeatRow, TimeRow, WhenChips } from '../components/WhenRows';
+import { withDue } from '../model/repeat';
 import { DoneBar } from '../components/DoneBar';
 import { Icon } from '../components/Icon';
 import { ListPicker } from '../components/ListPicker';
+import { ColorRow } from '../components/ColorPicker';
+import { ScanChips } from '../components/ScanChips';
 import { AttachmentRows, VideoPlayer, fitHeight } from '../components/Media';
 import { ZoomBox } from '../components/ZoomBox';
 import { ActionRow, FormRow, FormRows, IconButton, SheetTitle, T, Tap, serif, useGrow } from '../components/ui';
@@ -182,13 +185,23 @@ export function DetailSheet({ id }: { id: string }) {
           {photoH > photoBox + 1 ? <T style={styles.photoHint}>{t('photoScrollHint')}</T> : null}
         </>
       ) : null}
+      {task.cover ? (
+        <ScanChips
+          media={task.cover}
+          due={task.due}
+          title={title}
+          onDue={(day, at) => app.updateTask(id, { ...withDue(day), ...(at ? { time: at } : null) })}
+          onAmount={(a) => setTitle((x) => (x.trim() ? `${x.trim()} · ${a}` : a))}
+          testID="scan"
+        />
+      ) : null}
       <TextInput
         value={note}
         onChangeText={setNote}
         multiline
         scrollEnabled={false}
         maxLength={3000}
-        placeholder={t('notePlaceholder')}
+        placeholder={t('noteOptional')}
         placeholderTextColor={C.placeholder}
         onContentSizeChange={noteGrow.onContentSizeChange}
         style={[styles.note, noteGrow.style]}
@@ -199,15 +212,18 @@ export function DetailSheet({ id }: { id: string }) {
       <FormRows>
         <FormRow icon="calendar" label={t('when')}>
           {task.due ? (
-            <DateField value={task.due} onChange={(v) => app.updateTask(id, { due: v })} label={t('taskDate')} lang={lang} testID="detail-due" />
+            <DateField value={task.due} onChange={(v) => app.updateTask(id, withDue(v))} label={t('taskDate')} lang={lang} testID="detail-due" />
           ) : (
             <NoDateButton onPress={() => app.updateTask(id, { due: defaultDue(ui.period, ui.anchor, todayNoon()) })} />
           )}
         </FormRow>
         {task.due ? <TimeRow due={task.due} time={task.time} onChange={(v) => app.updateTask(id, { time: v })} testID="detail-time" /> : null}
+        {task.due && task.time ? <RemindRow value={task.remind} onChange={(v) => { app.updateTask(id, { remind: v }); act.askNotify(v); }} testID="detail-remind" /> : null}
+        {task.due ? <RepeatRow value={task.repeat} onChange={(v) => app.updateTask(id, { repeat: v, repeatDay: undefined })} testID="detail-repeat" /> : null}
         <ListPicker lists={app.data.lists} value={task.listId} onChange={(v) => app.updateTask(id, { listId: v })} label={t('taskList')} testID="detail-list" />
+        {app.data.settings.colorsOff ? null : <ColorRow value={task.color} onChange={(c) => app.updateTask(id, { color: c })} testID="detail-color" />}
       </FormRows>
-      {task.due ? <WhenChips time={task.time} onRemoveDate={() => app.updateTask(id, { due: '', time: undefined })} onRemoveTime={() => app.updateTask(id, { time: undefined })} testID="detail" /> : null}
+      {task.due ? <WhenChips time={task.time} onRemoveDate={() => app.updateTask(id, withDue(''))} onRemoveTime={() => app.updateTask(id, { time: undefined, remind: undefined })} testID="detail" /> : null}
       {task.files.length ? (
         <>
           <T style={styles.filesTitle}>{t('filesN', { n: task.files.length })}</T>
@@ -234,7 +250,7 @@ export function CardMenuSheet({ id }: { id: string }) {
   );
 }
 
-export function VideoSheet({ media, title, example }: { media: Media; title: string; example?: boolean }) {
+export function VideoSheet({ media, title }: { media: Media; title: string }) {
   const ui = useUI();
   const scr = useScreen();
   const w = Math.min(scr.width, 560) - 40;
@@ -242,7 +258,6 @@ export function VideoSheet({ media, title, example }: { media: Media; title: str
     <View>
       <SheetTitle title={title} onClose={ui.closeSheet} closeLabel={t('close')} />
       <VideoPlayer media={media} style={{ height: fitHeight(media, w, scr.height * 0.55) }} />
-      {example ? <T style={styles.exampleNote}>{t('videoExampleNote')}</T> : null}
     </View>
   );
 }
@@ -266,5 +281,4 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 13, color: C.muted },
   // .detail-files-title{font-size:12px;color:var(--muted);margin:20px 0 8px}
   filesTitle: { fontSize: 12, color: C.muted, marginTop: 20, marginBottom: -6 },
-  exampleNote: { fontSize: 12, lineHeight: 18, color: C.muted, marginTop: 15 },
 });

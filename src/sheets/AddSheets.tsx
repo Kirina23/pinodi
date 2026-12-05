@@ -3,16 +3,19 @@ import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { DateField } from '../components/DateField';
-import { TimeRow, WhenChips } from '../components/WhenRows';
+import { RemindRow, RepeatRow, TimeRow, WhenChips } from '../components/WhenRows';
 import { Icon } from '../components/Icon';
 import { ListPicker } from '../components/ListPicker';
+import { ColorRow } from '../components/ColorPicker';
+import { ScanChips } from '../components/ScanChips';
+import type { TagColor } from '../model/types';
 import { AttachmentRows, PhotoView, VideoPlayer, fitHeight } from '../components/Media';
 import { ActionRow, Btn, Field, FormRow, FormRows, IconButton, SheetTitle, T, Tap, sans } from '../components/ui';
 import { useScreen } from '../hooks/useScreen';
 import { fileCount } from '../i18n/format';
 import { getLang, t } from '../i18n';
 import { bundleFiles, defaultDue, docsIn, titleFromFileName, todayNoon, uid } from '../model/logic';
-import type { Media, Task } from '../model/types';
+import type { Media, Repeat, Task } from '../model/types';
 import { mediaSource } from '../storage/media';
 import { useApp } from '../state/AppState';
 import { useActions } from '../state/actions';
@@ -126,7 +129,11 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
   // No date unless the person picks one.
   const [due, setDue] = useState(draft?.due ?? task?.due ?? '');
   const [time, setTime] = useState(task?.time ?? '');
+  const [repeat, setRepeat] = useState<Repeat | undefined>(task?.repeat);
+  const [remind, setRemind] = useState<number | undefined>(task?.remind);
   const [listId, setListId] = useState(initialList);
+  // A new task on a board filtered by a colour chip gets that colour, so it stays in view.
+  const [color, setColor] = useState<TagColor | undefined>(task ? task.color : (ui.color ?? undefined));
   const [error, setError] = useState('');
   const titleRef = useRef<TextInputInstance>(null);
 
@@ -161,7 +168,10 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
 
   const submit = () => {
     if (!task && !act.requireSpace()) return;
-    if ((cover?.kind === 'video' || files.some((f) => f.kind === 'video')) && !app.pro) {
+    // Only a video added now needs Pro: after Pro ends, old video tasks stay editable (1.2, №14).
+    const had = new Set([task?.cover?.uri, ...(task?.files ?? []).map((f) => f.uri)].filter(Boolean));
+    const newVideo = [cover, ...files].some((m) => m?.kind === 'video' && !had.has(m.uri));
+    if (newVideo && !app.pro) {
       ui.openSheet({ name: 'pro', reason: 'video' });
       return;
     }
@@ -174,11 +184,24 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
     if (!name && !cover && files.length) name = files[0].name;
     // Only documents added now count (a task saved before the limit keeps its files).
     if (!textMode && !act.requireDocs(docsIn(files) - (task ? docsIn(task.files) : 0))) return;
-    const values = { title: name, note: note.trim(), due, time: due && time ? time : undefined, listId, cover: textMode ? null : cover, files: textMode ? [] : files };
+    const values = {
+      title: name,
+      note: note.trim(),
+      due,
+      time: due && time ? time : undefined,
+      // Repeat only with a date, a reminder only with a time; a date changed by hand is the new day of the month.
+      repeat: due ? repeat : undefined,
+      repeatDay: task && due === task.due ? task.repeatDay : undefined,
+      remind: due && time ? remind : undefined,
+      listId,
+      color,
+      cover: textMode ? null : cover,
+      files: textMode ? [] : files,
+    };
     if (task) app.updateTask(task.id, values);
     else app.addTasks([{ id: uid(), ...values, done: false, size: 1, createdAt: Date.now() }]);
     ui.closeAll();
-    act.showSaved(listId, due);
+    act.showSaved(listId, due, color);
     ui.toast(t(task ? 'changesSaved' : 'taskAdded'));
   };
 
@@ -223,6 +246,19 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
         )
       ) : null}
       {!textMode ? <AttachmentRows files={files} onRemove={(f) => setFiles((x) => x.filter((y) => y.id !== f.id))} /> : null}
+      {!textMode && cover ? (
+        <ScanChips
+          media={cover}
+          due={due}
+          title={title}
+          onDue={(day, at) => {
+            setDue(day);
+            if (at) setTime(at);
+          }}
+          onAmount={(a) => setTitle((x) => (x.trim() ? `${x.trim()} · ${a}` : a))}
+          testID="scan"
+        />
+      ) : null}
 
       {textMode ? (
         <Field
@@ -275,7 +311,10 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
           {due ? <DateField value={due} onChange={setDue} label={t('taskDate')} lang={lang} testID="editor-due" /> : <NoDateButton onPress={() => setDue(defaultDue(ui.period, ui.anchor, todayNoon()))} />}
         </FormRow>
         {due ? <TimeRow due={due} time={time} onChange={setTime} testID="editor-time" /> : null}
+        {due && time ? <RemindRow value={remind} onChange={(v) => { setRemind(v); act.askNotify(v); }} testID="editor-remind" /> : null}
+        {due ? <RepeatRow value={repeat} onChange={setRepeat} testID="editor-repeat" /> : null}
         <ListPicker lists={app.data.lists} value={listId} onChange={setListId} label={t('taskList')} testID="editor-list" />
+        {app.data.settings.colorsOff ? null : <ColorRow value={color} onChange={setColor} testID="editor-color" />}
       </FormRows>
       {due ? (
         <WhenChips
@@ -283,8 +322,13 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
           onRemoveDate={() => {
             setDue('');
             setTime('');
+            setRepeat(undefined);
+            setRemind(undefined);
           }}
-          onRemoveTime={() => setTime('')}
+          onRemoveTime={() => {
+            setTime('');
+            setRemind(undefined);
+          }}
           testID="editor"
         />
       ) : null}

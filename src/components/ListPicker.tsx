@@ -1,23 +1,28 @@
-// "Список" row: shows the chosen list; tapping opens the choices right below
-// (iOS-Settings style) instead of the web <select>.
+// "Список" row (and the other choice rows: «Повтор», «Напомнить»): shows the chosen value; tapping
+// opens the choices right below (iOS-Settings style) instead of the web <select>.
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import type { TaskList } from '../model/types';
 import { C } from '../theme/tokens';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { T, Tap } from './ui';
 
 export function ListPicker({ lists, value, onChange, label, testID }: { lists: TaskList[]; value: string; onChange: (id: string) => void; label: string; testID?: string }) {
-  const [open, setOpen] = useState(false);
   const options = [{ id: '', name: t('noList') }, ...lists];
-  const current = options.find((o) => o.id === value)?.name || t('noList');
+  return <OptionRow icon="folder" label={t('list')} a11y={label} options={options} value={value} onChange={onChange} testID={testID} />;
+}
+
+/** A form row with a value on the right; tapping lists the choices right below. Option test ids: `<testID>-opt-<key>`. */
+export function OptionRow<V extends string | number>({ icon, label, a11y, options, value, onChange, testID }: { icon: IconName; label: string; a11y?: string; options: { id: V; name: string; key?: string }[]; value: V; onChange: (v: V) => void; testID?: string }) {
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.id === value)?.name ?? options[0]?.name ?? '';
   return (
     <View>
       <View style={styles.row}>
-        <Icon name="folder" size={20} />
-        <T style={styles.label}>{t('list')}</T>
-        <Tap onPress={() => setOpen((o) => !o)} style={styles.value} accessibilityLabel={`${label}: ${current}`} accessibilityState={{ expanded: open }} testID={testID}>
+        <Icon name={icon} size={20} />
+        <T style={styles.label}>{label}</T>
+        <Tap onPress={() => setOpen((o) => !o)} style={styles.value} accessibilityLabel={`${a11y ?? label}: ${current}`} accessibilityState={{ expanded: open }} testID={testID}>
           <T style={styles.valueText} numberOfLines={1}>
             {current}
           </T>
@@ -25,24 +30,29 @@ export function ListPicker({ lists, value, onChange, label, testID }: { lists: T
         </Tap>
       </View>
       {open
-        ? options.map((o) => (
-            <Tap
-              key={o.id || 'none'}
-              style={styles.option}
-              onPress={() => {
-                onChange(o.id);
-                setOpen(false);
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: o.id === value }}
-              testID={`${testID}-opt-${o.id || 'none'}`}
-            >
-              <T style={[styles.optionText, o.id === value && { fontWeight: '600' }]} numberOfLines={1}>
-                {o.name}
-              </T>
-              {o.id === value ? <Icon name="check" size={17} weight="semibold" /> : null}
-            </Tap>
-          ))
+        ? options.map((o) => {
+            const key = o.key ?? (String(o.id) || 'none');
+            const on = o.id === value;
+            return (
+              <Tap
+                key={key}
+                style={styles.option}
+                onPress={() => {
+                  onChange(o.id);
+                  setOpen(false);
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                aria-checked={on}
+                testID={`${testID}-opt-${key}`}
+              >
+                <T style={[styles.optionText, on && { fontWeight: '600' }]} numberOfLines={1}>
+                  {o.name}
+                </T>
+                {on ? <Icon name="check" size={17} weight="semibold" /> : null}
+              </Tap>
+            );
+          })
         : null}
     </View>
   );

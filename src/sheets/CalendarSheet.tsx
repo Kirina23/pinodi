@@ -2,10 +2,10 @@
 // Google, Outlook and iCloud calendars are all here once their accounts are added in iPhone
 // Settings — Pinodi never asks for a Google sign-in. iOS asks for access the first time.
 import { useEffect, useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { calendarStatus, openCalendarSettings, requestCalendar, writableCalendars, type CalInfo, type CalStatus } from '../calendar/calendar';
 import { Icon } from '../components/Icon';
-import { Btn, SheetTitle, T, Tap } from '../components/ui';
+import { Btn, SheetTitle, T, Tap, ThemedSwitch } from '../components/ui';
 import { getLang, t } from '../i18n';
 import { taskCount } from '../i18n/format';
 import { syncedCount } from '../model/calendarSync';
@@ -98,7 +98,7 @@ export function CalendarSheet() {
             <T style={styles.note}>{on && n ? t('calSynced', { tasks: taskCount(n, getLang()) }) : t('calSwitchNote')}</T>
           </View>
           <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Switch value={on} disabled={denied && !on} trackColor={{ true: C.ink, false: '#d9d6cd' }} thumbColor="#ffffff" {...({ activeThumbColor: '#ffffff' } as object)} ios_backgroundColor="#d9d6cd" />
+            <ThemedSwitch value={on} disabled={denied && !on} />
           </View>
         </Tap>
       </View>
@@ -166,6 +166,6 @@ const styles = StyleSheet.create({
   dot: { width: 12, height: 12, borderRadius: 6 },
   caption: { fontSize: 12, color: C.muted, marginTop: 18, marginBottom: 8, marginHorizontal: 3 },
   footer: { fontSize: 12, lineHeight: 17, color: C.muted, marginTop: 14, marginHorizontal: 3 },
-  banner: { backgroundColor: '#fff1cc', borderRadius: 14, padding: 14, marginBottom: 16 },
-  bannerText: { fontSize: 13, lineHeight: 19, color: '#5e4c24' },
+  banner: { backgroundColor: C.warnBg, borderRadius: 14, padding: 14, marginBottom: 16 },
+  bannerText: { fontSize: 13, lineHeight: 19, color: C.warnText },
 });

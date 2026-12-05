@@ -9,7 +9,7 @@ import { T } from './ui';
 
 export function TimeField({ value, onChange, label, lang, testID }: { value: string; onChange: (v: string) => void; label: string; lang: string; testID?: string }) {
   return (
-    <View testID={testID} style={{ position: 'relative', backgroundColor: 'rgba(118,118,128,0.12)', borderRadius: 7, paddingHorizontal: 11, minHeight: 34, justifyContent: 'center' }}>
+    <View testID={testID} style={{ position: 'relative', backgroundColor: C.fill, borderRadius: 7, paddingHorizontal: 11, minHeight: 34, justifyContent: 'center' }}>
       <T style={{ fontSize: 16, color: C.ink }}>{timeLabel(value, isLang(lang) ? lang : 'en')}</T>
       {createElement('input', {
         type: 'time',

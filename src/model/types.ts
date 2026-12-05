@@ -1,3 +1,5 @@
+import type { Lang } from '../i18n/langs';
+
 export type MediaKind = 'image' | 'video' | 'file';
 
 /**
@@ -42,7 +44,28 @@ export interface Task {
   /** Other attachments. */
   files: Media[];
   createdAt: number;
+  /** A colour label (1.2 step 4): filter chips above the board, a dot on the card. */
+  color?: TagColor;
+  /** When it was completed (ms) — shown on the «Done» board (1.2 step 4). */
+  doneAt?: number;
+  /** Repeats (1.2 step 5): completing it puts a done copy in «Done» and moves the date on. Only with a date. */
+  repeat?: Repeat;
+  /** Monthly repeat: the day of the month it belongs to, when that is 29–31 (31 Jan → 28 Feb → 31 Mar). */
+  repeatDay?: number;
+  /** Reminder, minutes before the time (1.2 step 5): 0 at the time, 10, 60, 1440; -1 none. Unset: at the time. */
+  remind?: number;
 }
+
+export const REPEATS = ['day', 'week', 'month'] as const;
+export type Repeat = (typeof REPEATS)[number];
+/** The reminder choices, in the order shown. */
+export const REMINDS = [0, 10, 60, 1440, -1] as const;
+
+/** Colour labels, like Finder tags. */
+export const TAG_COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'] as const;
+export type TagColor = (typeof TAG_COLORS)[number];
+/** The dot colours: the same in light and dark mode (they sit on photos as well). */
+export const TAG_HEX: Record<TagColor, string> = { red: '#e5484d', orange: '#f08c2e', yellow: '#e9c33a', green: '#3fa66b', blue: '#3b82e0', purple: '#9b6bd8' };
 
 export interface TaskList {
   id: string;
@@ -85,6 +108,16 @@ export interface Settings {
   demoHintHidden?: boolean;
   /** Tasks with a date go to a calendar on the iPhone (one way: Pinodi → Calendar). */
   calendar?: CalendarSettings;
+  /** The first-launch tour was finished or closed (1.2). */
+  tourDone?: boolean;
+  /** «Open to camera»: the camera opens when Pinodi starts or comes back after a while (1.2). */
+  openCamera?: boolean;
+  /** Board view (1.2 step 4): the photo grid, or a compact list. */
+  view?: 'grid' | 'list';
+  /** The app's language chosen in the menu (1.2); unset = the device's language. */
+  lang?: Lang;
+  /** Colour labels turned off in the menu (1.2): no chips, no dots, no «Цвет» row; the colours stay saved. */
+  colorsOff?: boolean;
 }
 
 /** One task's event in the calendar: which event, in which calendar, made from which version of the task. */

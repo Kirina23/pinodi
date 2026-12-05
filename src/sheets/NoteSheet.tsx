@@ -4,10 +4,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { DateField } from '../components/DateField';
-import { TimeRow, WhenChips } from '../components/WhenRows';
+import { RemindRow, RepeatRow, TimeRow, WhenChips } from '../components/WhenRows';
+import { withDue } from '../model/repeat';
 import { DoneBar } from '../components/DoneBar';
 import { Icon } from '../components/Icon';
 import { ListPicker } from '../components/ListPicker';
+import { ColorRow } from '../components/ColorPicker';
 import { FormRow, FormRows, IconButton, T, Tap, useGrow } from '../components/ui';
 import { getLang, t } from '../i18n';
 import { TEXT_CARD_MAX } from '../model/constants';
@@ -73,6 +75,9 @@ export function NoteSheet({ id }: { id: string }) {
           testID="note-check"
         >
           <View style={[styles.ring, done && styles.ringDone]}>{done ? <Icon name="check" size={19} color={C.bg} weight="bold" /> : null}</View>
+          {/* 1.2 (Yu Jin): a bare circle where «Cancel» usually is got tapped as «save» and the
+              card vanished into «Done». A word says what it does. */}
+          <T style={styles.checkText}>{done ? t('ctxRestore') : t('ctxComplete')}</T>
         </Tap>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <IconButton
@@ -141,7 +146,7 @@ export function NoteSheet({ id }: { id: string }) {
         multiline
         scrollEnabled={false}
         maxLength={3000}
-        placeholder={t('notePlaceholder')}
+        placeholder={t('noteOptional')}
         placeholderTextColor={C.placeholder}
         onContentSizeChange={noteGrow.onContentSizeChange}
         style={[styles.note, noteGrow.style]}
@@ -153,22 +158,26 @@ export function NoteSheet({ id }: { id: string }) {
       <FormRows>
         <FormRow icon="calendar" label={t('when')}>
           {task.due ? (
-            <DateField value={task.due} onChange={(v) => app.updateTask(id, { due: v })} label={t('taskDate')} lang={lang} testID="note-due" />
+            <DateField value={task.due} onChange={(v) => app.updateTask(id, withDue(v))} label={t('taskDate')} lang={lang} testID="note-due" />
           ) : (
             <NoDateButton onPress={() => app.updateTask(id, { due: defaultDue(ui.period, ui.anchor, todayNoon()) })} />
           )}
         </FormRow>
         {task.due ? <TimeRow due={task.due} time={task.time} onChange={(v) => app.updateTask(id, { time: v })} testID="note-time" /> : null}
+        {task.due && task.time ? <RemindRow value={task.remind} onChange={(v) => { app.updateTask(id, { remind: v }); act.askNotify(v); }} testID="note-remind" /> : null}
+        {task.due ? <RepeatRow value={task.repeat} onChange={(v) => app.updateTask(id, { repeat: v, repeatDay: undefined })} testID="note-repeat" /> : null}
         <ListPicker lists={app.data.lists} value={task.listId} onChange={(v) => app.updateTask(id, { listId: v })} label={t('taskList')} testID="note-list" />
+        {app.data.settings.colorsOff ? null : <ColorRow value={task.color} onChange={(c) => app.updateTask(id, { color: c })} testID="note-color" />}
       </FormRows>
-      {task.due ? <WhenChips time={task.time} onRemoveDate={() => app.updateTask(id, { due: '', time: undefined })} onRemoveTime={() => app.updateTask(id, { time: undefined })} testID="note" /> : null}
+      {task.due ? <WhenChips time={task.time} onRemoveDate={() => app.updateTask(id, withDue(''))} onRemoveTime={() => app.updateTask(id, { time: undefined, remind: undefined })} testID="note" /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10 },
-  check: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -7 },
+  check: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: -7, paddingLeft: 7, paddingRight: 4, flexShrink: 1 },
+  checkText: { fontSize: 16, color: C.ink, flexShrink: 1 },
   ring: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   ringDone: { backgroundColor: C.ink },
   doneBtn: { backgroundColor: C.ink, paddingVertical: 10, paddingHorizontal: 15, borderRadius: 22, minHeight: 44, justifyContent: 'center' },

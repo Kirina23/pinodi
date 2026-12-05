@@ -3,8 +3,9 @@ import * as Application from 'expo-application';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Icon } from '../components/Icon';
-import { ActionRow, Btn, Field, IconButton, SheetTitle, T } from '../components/ui';
+import { ActionRow, Btn, Field, IconButton, SheetTitle, T, Tap, ThemedSwitch } from '../components/ui';
 import { getLang, t } from '../i18n';
+import { LANGS, LANG_NAMES, type Lang } from '../i18n/langs';
 import { FREE_CARD_LIMIT } from '../model/constants';
 import { activeCount, pageTitle, rangeText, shiftAnchor, todayNoon } from '../model/logic';
 import { DEFAULT_NOTIFY } from '../model/reminders';
@@ -25,7 +26,7 @@ export function MenuSheet() {
   const lang = getLang();
   const custom = ui.list !== 'all' && ui.list !== 'done' && app.data.lists.some((l) => l.id === ui.list);
   const hasDemo = ui.list === 'all' && app.data.tasks.some((x) => x.demo);
-  const version = Application.nativeApplicationVersion || '1.0.0';
+  const version = Application.nativeApplicationVersion || '1.2';
   const build = Application.nativeBuildVersion || '1';
   const [status, setStatus] = useState<NotifyStatus | null>(null);
   useEffect(() => {
@@ -38,6 +39,7 @@ export function MenuSheet() {
   const n = app.data.settings.notify ?? DEFAULT_NOTIFY;
   const remindersOn = status === 'granted' && (n.today || n.nudge || n.weekly || n.atTime !== false);
   const cal = app.data.settings.calendar;
+  const list = app.data.settings.view === 'list';
   let first = true;
   const isFirst = () => {
     const f = first;
@@ -60,6 +62,23 @@ export function MenuSheet() {
       </T>
       {ui.list === 'all' || custom ? <ActionRow first={isFirst()} icon="pencil" label={t('renameBoard')} onPress={() => ui.openSheet({ name: 'listForm', id: ui.list, back: { name: 'menu' } })} testID="menu-rename" /> : null}
       {ui.list !== 'done' ? <ActionRow first={isFirst()} icon="calendar" label={t('period')} note={ui.period === 'all' ? t('anyTime') : rangeText(ui.period, ui.anchor, lang)} onPress={() => ui.openSheet({ name: 'period', back: { name: 'menu' } })} testID="menu-period" /> : null}
+      {(
+        <View style={[styles.viewRow, isFirst() && { borderTopWidth: 0 }]} testID="menu-view">
+          <Icon name={list ? 'rows' : 'grid'} size={22} />
+          <T style={styles.viewLabel}>{t('viewLabel')}</T>
+          <View style={styles.seg} accessibilityRole="radiogroup">
+            {(['grid', 'list'] as const).map((v) => {
+              const on = (v === 'list') === list;
+              return (
+                <Tap key={v} style={[styles.segBtn, on && styles.segOn]} onPress={() => app.updateSettings({ view: v === 'list' ? 'list' : undefined })} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} testID={`view-${v}`}>
+                  <T style={[styles.segText, on && styles.segTextOn]}>{v === 'grid' ? t('viewGrid') : t('viewList')}</T>
+                </Tap>
+              );
+            })}
+          </View>
+        </View>
+      )}
+      {list ? null : (
       <ActionRow
         first={isFirst()}
         icon="resize"
@@ -70,6 +89,7 @@ export function MenuSheet() {
         }}
         testID="menu-size"
       />
+      )}
       {custom ? (
         <ActionRow
           icon="folderMinus"
@@ -100,6 +120,44 @@ export function MenuSheet() {
       <T style={styles.section}>{t('settingsSection')}</T>
       <ActionRow first icon="bell" label={t('notifications')} note={status === null ? undefined : remindersOn ? t('on') : t('off')} onPress={() => ui.openSheet({ name: 'notify', back: { name: 'menu' } })} testID="menu-notify" />
       <ActionRow icon="calendarSync" label={t('calendar')} note={cal?.on ? t('on') : t('off')} onPress={() => ui.openSheet({ name: 'calendar', back: { name: 'menu' } })} testID="menu-calendar" />
+      <ActionRow
+        icon="camera"
+        label={t('openCamera')}
+        onPress={() => app.updateSettings({ openCamera: !app.data.settings.openCamera })}
+        right={
+          <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <ThemedSwitch value={!!app.data.settings.openCamera} testID="switch-open-camera" />
+          </View>
+        }
+        selected={!!app.data.settings.openCamera}
+        testID="menu-open-camera"
+      />
+      <ActionRow icon="globe" label={t('language')} note={app.data.settings.lang ? LANG_NAMES[app.data.settings.lang] : t('langDevice')} onPress={() => ui.openSheet({ name: 'language', back: { name: 'menu' } })} testID="menu-language" />
+      <ActionRow
+        icon="tag"
+        label={t('colorLabels')}
+        onPress={() => {
+          app.updateSettings({ colorsOff: app.data.settings.colorsOff ? undefined : true });
+          ui.setColor(null);
+        }}
+        right={
+          <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <ThemedSwitch value={!app.data.settings.colorsOff} testID="switch-colors" />
+          </View>
+        }
+        selected={!app.data.settings.colorsOff}
+        testID="menu-colors"
+      />
+      <ActionRow
+        icon="help"
+        label={t('tourMenu')}
+        onPress={() => {
+          ui.closeAll();
+          ui.openList('all');
+          setTimeout(ui.startTour, 350);
+        }}
+        testID="menu-tour"
+      />
       <ActionRow icon="infinity" label={t('proName')} note={app.pro ? 'Pro' : `${activeCount(app.data)} / ${FREE_CARD_LIMIT}`} onPress={() => ui.openSheet({ name: 'pro', reason: 'info' })} testID="menu-pro" />
       {/* Web stand only (never in the iPhone app): try the app with and without Pro. */}
       {testSwitchAvailable() ? (
@@ -117,6 +175,64 @@ export function MenuSheet() {
       <T style={styles.version} testID="version">
         {t('versionLabel', { v: version, b: build })}
       </T>
+    </View>
+  );
+}
+
+/** Menu → «Язык»: the device's language, or one of the 12, each written in its own words. */
+export function LanguageSheet() {
+  const ui = useUI();
+  const app = useApp();
+  const chosen = app.data.settings.lang;
+  const options: [Lang | undefined, string][] = [[undefined, t('langDevice')], ...LANGS.map((l): [Lang, string] => [l, LANG_NAMES[l]])];
+  return (
+    <View>
+      <SheetTitle title={t('language')} onClose={ui.closeSheet} closeLabel={t('close')} />
+      {options.map(([value, label], i) => (
+        <ActionRow
+          key={value ?? 'device'}
+          first={i === 0}
+          label={label}
+          selected={chosen === value}
+          right={chosen === value ? <Icon name="check" size={19} weight="semibold" /> : <View style={{ width: 19 }} />}
+          onPress={() => {
+            app.updateSettings({ lang: value });
+            ui.closeSheet();
+          }}
+          testID={`lang-${value ?? 'device'}`}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** Swipe left → «Список»: move the task to a list (or a new one). */
+export function MoveTaskSheet({ id }: { id: string }) {
+  const ui = useUI();
+  const app = useApp();
+  const task = app.data.tasks.find((x) => x.id === id);
+  if (!task) return null;
+  const options = [{ id: '', name: t('noList') }, ...app.data.lists];
+  return (
+    <View>
+      <SheetTitle title={t('list')} onClose={ui.closeSheet} closeLabel={t('close')} />
+      {options.map((o, i) => (
+        <ActionRow
+          key={o.id || 'none'}
+          first={i === 0}
+          icon={o.id ? 'folder' : 'tasks'}
+          label={o.name}
+          selected={task.listId === o.id}
+          right={task.listId === o.id ? <Icon name="check" size={19} weight="semibold" /> : <View style={{ width: 19 }} />}
+          onPress={() => {
+            app.updateTask(id, { listId: o.id });
+            ui.closeAll();
+            ui.toast(t('movedToList', { name: o.name }));
+          }}
+          testID={`move-${o.id || 'none'}`}
+        />
+      ))}
+      <ActionRow icon="plus" label={t('newList')} onPress={() => ui.openSheet({ name: 'listForm', taskId: id, back: { name: 'moveTask', id } })} testID="move-new" />
     </View>
   );
 }
@@ -163,7 +279,7 @@ export function PeriodSheet() {
   );
 }
 
-export function ListFormSheet({ id }: { id?: string }) {
+export function ListFormSheet({ id, taskId }: { id?: string; taskId?: string }) {
   const ui = useUI();
   const app = useApp();
   const lang = getLang();
@@ -181,9 +297,13 @@ export function ListFormSheet({ id }: { id?: string }) {
     }
     if (!v) return;
     if (list) app.renameList(list.id, v);
-    else app.addList(v);
+    else {
+      const made = app.addList(v);
+      // Made from swipe → «Список»: the task goes into it.
+      if (taskId) app.updateTask(taskId, { listId: made });
+    }
     ui.closeAll();
-    ui.toast(t(list ? 'listRenamed' : 'listCreated'));
+    ui.toast(taskId && !list ? t('movedToList', { name: v }) : t(list ? 'listRenamed' : 'listCreated'));
   };
   return (
     <View>
@@ -209,6 +329,14 @@ export function ListFormSheet({ id }: { id?: string }) {
 }
 
 const styles = StyleSheet.create({
+  // «View: Grid | List» — like an action row, with a two-part switch on the right.
+  viewRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 15, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: C.line, paddingVertical: 10, paddingHorizontal: 6 },
+  viewLabel: { flex: 1, fontSize: 16, color: C.ink },
+  seg: { flexDirection: 'row', backgroundColor: C.soft, borderRadius: 12, padding: 3 },
+  segBtn: { minHeight: 34, paddingHorizontal: 14, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: C.card, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
+  segText: { fontSize: 14, color: C.muted },
+  segTextOn: { color: C.ink, fontWeight: '600' },
   version: { textAlign: 'center', fontSize: 11, color: C.faint, marginTop: 18 },
   // Small grey caption above a group of rows in the ☰ menu.
   section: { fontSize: 12, color: C.muted, marginTop: 22, marginBottom: 2, marginHorizontal: 6 },

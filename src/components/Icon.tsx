@@ -2,7 +2,7 @@
 // On iPhone the real SF Symbols are used instead (Icon.ios.tsx).
 import React from 'react';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { C } from '../theme/tokens';
+import { C, WEB_SCHEME, resolveColor } from '../theme/tokens';
 import type { IconName, IconProps, IconWeight } from './iconNames';
 
 export type { IconName, IconWeight } from './iconNames';
@@ -144,6 +144,23 @@ const DRAW: Record<IconName, Draw> = {
     </>
   ),
   menu: line('M4.5 7h15M4.5 12h15M4.5 17h15'),
+  tag: (c, sw) => (
+    <>
+      {line('M3.6 11.4V4.6a1 1 0 0 1 1-1h6.8l9 9a1.4 1.4 0 0 1 0 2l-6.8 6.8a1.4 1.4 0 0 1-2 0z')(c, sw)}
+      <Circle cx={8} cy={8} r={1.3} fill={c} />
+    </>
+  ),
+  grid: line('M4.4 4.4h6.2v6.2H4.4zM13.4 4.4h6.2v6.2h-6.2zM4.4 13.4h6.2v6.2H4.4zM13.4 13.4h6.2v6.2h-6.2z'),
+  rows: line('M9 6.5h11M9 12h11M9 17.5h11M4.6 6.5h.1M4.6 12h.1M4.6 17.5h.1'),
+  globe: line('M12 3.4a8.6 8.6 0 1 0 0 17.2 8.6 8.6 0 0 0 0-17.2zM3.4 12h17.2M12 3.4c2.3 2.4 3.4 5.3 3.4 8.6s-1.1 6.2-3.4 8.6c-2.3-2.4-3.4-5.3-3.4-8.6S9.7 5.8 12 3.4z'),
+  repeat: line('M16.6 3.2l3 3-3 3M4.4 11.4V10a3.8 3.8 0 0 1 3.8-3.8h11.4M7.4 20.8l-3-3 3-3M19.6 12.6V14a3.8 3.8 0 0 1-3.8 3.8H4.4'),
+  help: (c, sw) => (
+    <>
+      <Circle cx={12} cy={12} r={8.9} stroke={c} strokeWidth={sw} fill="none" />
+      {line('M9.6 9.6a2.4 2.4 0 1 1 3.4 2.2c-.6.3-1 .9-1 1.6v.6')(c, sw)}
+      <Circle cx={12} cy={16.9} r={0.9} fill={c} />
+    </>
+  ),
   noAds: line('M12 3.8a8.2 8.2 0 1 0 0 16.4a8.2 8.2 0 1 0 0-16.4zM6.2 6.2l11.6 11.6'),
   bell: line('M12 3.6a5.4 5.4 0 0 0-5.4 5.4v3.3c0 1.3-.6 2.6-1.6 3.5l-.4.4h14.8l-.4-.4a4.7 4.7 0 0 1-1.6-3.5V9A5.4 5.4 0 0 0 12 3.6zM9.8 18.8a2.3 2.3 0 0 0 4.4 0'),
   pencil: line('M15.2 4.6l4.2 4.2L8.8 19.4l-5 1 1-5zM13.2 6.6l4.2 4.2'),
@@ -167,7 +184,7 @@ const DRAW: Record<IconName, Draw> = {
 export function Icon({ name, size = 22, color = C.ink, weight = 'regular' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" pointerEvents="none">
-      {DRAW[name](color, STROKE[weight])}
+      {DRAW[name](resolveColor(color, WEB_SCHEME) ?? String(color), STROKE[weight])}
     </Svg>
   );
 }

@@ -26,6 +26,8 @@ interface AppState {
   renameList(id: string, name: string): void;
   deleteList(id: string): () => void;
   clearExamples(): () => void;
+  /** A repeating task was completed: its done copy goes in, the task moves to its next date; returns «undo». */
+  completeRepeat(id: string, copy: Task, patch: Partial<Task>): () => void;
   /** Deletes every done task; returns «undo» (they come back where they were). */
   clearDone(): () => void;
   /** Change app settings (main board name, reminders, offer…). */
@@ -171,6 +173,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             const back = before.filter((x) => have.has(x.id) || gone.has(x.id)).map((x) => d.tasks.find((y) => y.id === x.id) || x);
             return { ...d, tasks: [...added, ...back] };
           });
+      },
+      completeRepeat: (id, copy, patch) => {
+        const was = dataRef.current.tasks.find((x) => x.id === id);
+        if (!was) return () => {};
+        const back = { due: was.due, repeatDay: was.repeatDay };
+        update((d) => ({ ...d, tasks: [copy, ...d.tasks.map((x) => (x.id === id ? { ...x, ...patch } : x))] }));
+        return () => update((d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== copy.id).map((x) => (x.id === id ? { ...x, ...back } : x)) }));
       },
       clearExamples: () => {
         const before = dataRef.current.tasks;

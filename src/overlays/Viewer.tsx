@@ -85,7 +85,8 @@ export function ViewerHost() {
   const share = async () => {
     try {
       const url = await shareableUri(shown.media.uri);
-      if (url) await Share.share({ url, title: shown.title });
+      // A photo goes with «Отправлено с Pinodi» as its caption, where the other app takes one (1.2).
+      if (url) await Share.share(shown.media.kind === 'image' ? { url, message: t('sentFrom'), title: shown.title } : { url, title: shown.title });
       else ui.toast(t('shareFailed'));
     } catch {
       ui.toast(t('shareFailed'));

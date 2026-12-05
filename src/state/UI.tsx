@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import type { LimitReason } from '../model/logic';
 import { todayNoon } from '../model/logic';
-import type { ListFilter, Media, Period } from '../model/types';
+import type { ListFilter, Media, Period, TagColor } from '../model/types';
 
 export type ProReason = 'info' | 'video' | 'docs' | Exclude<LimitReason, null>;
 
@@ -23,10 +23,12 @@ export type SheetRoute = (
   | { name: 'cardMenu'; id: string }
   | { name: 'menu' }
   | { name: 'period' }
+  | { name: 'language' }
   | { name: 'notify' }
   | { name: 'notifyAsk' }
   | { name: 'calendar' }
-  | { name: 'listForm'; id?: string }
+  | { name: 'listForm'; id?: string; taskId?: string }
+  | { name: 'moveTask'; id: string }
   | { name: 'share'; ids: string[]; title: string }
   | { name: 'pro'; reason: ProReason }
   | { name: 'video'; media: Media; title: string }
@@ -62,6 +64,13 @@ interface UIState {
   completing: Set<string>;
   /** The one-time discount screen is open. */
   offer: boolean;
+  /** The first-launch tour is showing (1.2). */
+  tour: boolean;
+  /** Colour chip above the board (1.2 step 4): null = all colours. Resets when the list changes. */
+  color: TagColor | null;
+  setColor(c: TagColor | null): void;
+  startTour(): void;
+  endTour(): void;
   openOffer(): void;
   closeOffer(): void;
   openList(id: ListFilter): void;
@@ -97,6 +106,8 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
   const [ctx, setCtx] = useState<CtxMenuState | null>(null);
   const [completing, setCompletingSet] = useState<Set<string>>(() => new Set());
   const [offer, setOffer] = useState(false);
+  const [tour, setTour] = useState(false);
+  const [color, setColor] = useState<TagColor | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastSeq = useRef(0);
 
@@ -134,8 +145,19 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
         setOffer(true);
       },
       closeOffer: () => setOffer(false),
+      tour,
+      startTour: () => {
+        setSheet(null);
+        setCtx(null);
+        setLayout(false);
+        setTour(true);
+      },
+      endTour: () => setTour(false),
+      color,
+      setColor,
       openList: (id) => {
         setList(id);
+        setColor(null);
         setPeriodState('all');
         setLayout(false);
       },
@@ -170,7 +192,7 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
           return n;
         }),
     }),
-    [list, period, anchor, layout, sheet, toastState, viewer, ctx, completing, offer, closeSheet, toast, hideToast],
+    [list, period, anchor, layout, sheet, toastState, viewer, ctx, completing, offer, tour, color, closeSheet, toast, hideToast],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

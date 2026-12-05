@@ -96,7 +96,9 @@ export function SheetHost({ render }: { render: (r: SheetRoute) => React.ReactNo
           <View {...pan.panHandlers} style={styles.grabZone} testID="sheet-grabber">
             <View style={styles.grabber} />
           </View>
+          {/* Keyed by the sheet: a sheet opened from far down the menu starts at its top. */}
           <ScrollView
+            key={routeKey(route)}
             style={styles.scroll}
             contentContainerStyle={{ paddingHorizontal: scr.narrow ? 15 : 20, paddingBottom: 26 + (centred || book ? 0 : insets.bottom) }}
             keyboardShouldPersistTaps="handled"
@@ -104,7 +106,7 @@ export function SheetHost({ render }: { render: (r: SheetRoute) => React.ReactNo
             showsVerticalScrollIndicator={false}
             bounces
           >
-            <React.Fragment key={routeKey(route)}>{render(route)}</React.Fragment>
+            {render(route)}
           </ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>

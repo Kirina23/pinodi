@@ -1,7 +1,7 @@
 import { test, done, assert } from './_t';
 import { parseISO, iso } from '../src/i18n/format';
 import { seedData } from '../src/model/seed';
-import { currentTasks, periodBounds, rangeText, dateLabel, defaultDue, emptyKind, activeCount, addBlockReason, restoreBlocked, bundleFiles, cardSubtitle, reorder, stepSize, normaliseData, listCount, shiftAnchor, referencedUris, fileKindLabel, titleFromFileName, docCount, docsBlocked, docsIn } from '../src/model/logic';
+import { usedColors, byColor, currentTasks, periodBounds, rangeText, dateLabel, defaultDue, emptyKind, activeCount, addBlockReason, restoreBlocked, bundleFiles, cardSubtitle, reorder, stepSize, normaliseData, listCount, shiftAnchor, referencedUris, fileKindLabel, titleFromFileName, docCount, docsBlocked, docsIn } from '../src/model/logic';
 import { FREE_DOC_LIMIT } from '../src/model/constants';
 import { shareText } from '../src/model/share';
 import type { AppData, Media, Task } from '../src/model/types';
@@ -142,6 +142,8 @@ test('share text', () => {
   assert.ok(s.includes('○ Планы на неделю · 5 нояб.'));
   const photo = shareText([{ ...d.tasks[0], title: '' }], 'Задачи', '', today, 'ru');
   assert.ok(photo.includes('○ Фото'), 'a photo without a caption is «Фото» in shared text');
+  assert.ok(s.endsWith('\n\nОтправлено с Pinodi'), 'signed, in the app language');
+  assert.ok(shareText(d.tasks.slice(0, 1), 'Tasks', '', today, 'de').endsWith('Mit Pinodi gesendet'));
 });
 test('№22: free — up to 3 documents in open tasks; photos, videos, examples and done tasks don\'t count', () => {
   assert.equal(FREE_DOC_LIMIT, 3);
@@ -168,5 +170,25 @@ test('№25: examples ticked off in builds 3–4 are dropped on load, not kept i
   assert.ok(!back.tasks.some((x) => x.id === d.tasks[0].id), 'done example removed');
   assert.ok(back.tasks.some((x) => x.id === 'mine' && x.done), 'a real done task stays');
   assert.equal(back.tasks.filter((x) => x.demo).length, d.tasks.length - 1, 'open examples stay');
+});
+test('1.2 step 4: colour labels, filter chips, done date and view survive saving', () => {
+  const d = fresh();
+  const [a, b, c] = d.tasks;
+  const tasks = [{ ...a, color: 'blue' as const }, { ...b, color: 'red' as const }, { ...c }];
+  assert.deepEqual(usedColors(tasks), ['red', 'blue'], 'fixed order, only used colours');
+  assert.deepEqual(byColor(tasks, 'blue').map((x) => x.id), [a.id]);
+  assert.equal(byColor(tasks, null).length, 3);
+  const raw = JSON.parse(JSON.stringify({ ...d, tasks: [{ ...a, color: 'blue', done: true, doneAt: 1765000000000, demo: undefined }, { ...b, color: 'pink' }], settings: { ...d.settings, view: 'list' } }));
+  const back = normaliseData(raw)!;
+  assert.equal(back.tasks[0].color, 'blue');
+  assert.equal(back.tasks[0].doneAt, 1765000000000);
+  assert.equal(back.tasks[1].color, undefined, 'unknown colour dropped');
+  assert.equal(back.settings.view, 'list');
+  const open = normaliseData(JSON.parse(JSON.stringify({ ...d, tasks: [{ ...a, done: false, doneAt: 5 }] })))!;
+  assert.equal(open.tasks[0].doneAt, undefined, 'an open task has no done date');
+  const prefs = normaliseData({ ...d, settings: { lang: 'de', colorsOff: true } })!.settings;
+  assert.equal(prefs.lang, 'de', 'language chosen in the menu survives');
+  assert.equal(prefs.colorsOff, true, 'colour labels off survives');
+  assert.equal(normaliseData({ ...d, settings: { lang: 'xx', colorsOff: 'yes' } })!.settings.lang, undefined, 'unknown language → the device one');
 });
 done('logic');

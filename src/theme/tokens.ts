@@ -1,32 +1,63 @@
 // Design tokens copied 1:1 from the approved prototype (Photo_Plans_iPhone.html).
 // :root{--bg:#f7f6f2;--card:#fff;--ink:#121210;--muted:#706e65;--line:#e7e5de;
 //        --soft:#eeede7;--danger:#ae3630;--serif:Georgia,"Times New Roman",serif}
-import { Platform } from 'react-native';
+import { DynamicColorIOS, Platform, useColorScheme, type ColorValue } from 'react-native';
 
-export const C = {
-  bg: '#f7f6f2',
-  card: '#ffffff',
-  ink: '#121210',
-  muted: '#706e65',
-  line: '#e7e5de',
-  soft: '#eeede7',
-  danger: '#ae3630',
-  // .empty-icon{color:#aaa69a}  .list-row .chev{color:#a8a599}
-  faint: '#aaa69a',
-  chevron: '#a8a599',
-  // .grabber{background:#d6d3ca}  .upload-slot{border:1px dashed #bdb9ad}
-  grabber: '#d6d3ca',
-  dashed: '#bdb9ad',
-  placeholder: '#a6a299',
-  // #toast{background:#1c1c19}
-  toast: '#1c1c19',
-  // #viewer{background:#0b0b0b}
-  viewer: '#0b0b0b',
-  // dialog::backdrop{background:#17171366}
-  backdrop: 'rgba(23,23,19,0.4)',
-  checkInk: '#181818',
-  checkDone: '#151513',
-} as const;
+// 1.2 step 3 (table №1): dark theme, by the iPhone's own setting. On iPhone every colour below
+// is a light/dark pair that iOS switches by itself, even while the app is open. The web stand
+// picks one at load: the browser's dark mode, or «#dark=1» / «#dark=0» in the address.
+import { DARK, LIGHT, PALETTE, type ColorKey, type Palette } from './palette';
+export { PALETTE, type ColorKey, type Palette };
+
+function webDark(): boolean {
+  try {
+    const g = globalThis as { location?: { hash?: string }; matchMedia?: (q: string) => { matches: boolean } };
+    const h = g.location?.hash ?? '';
+    if (/[#&]dark=1/.test(h)) return true;
+    if (/[#&]dark=0/.test(h)) return false;
+    return !!g.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  } catch {
+    return false;
+  }
+}
+/** Web stand only: the scheme chosen at load. */
+export const WEB_SCHEME: 'light' | 'dark' = Platform.OS === 'web' && webDark() ? 'dark' : 'light';
+
+// iOS dynamic colours are opaque objects: remember which pair each one is, to resolve it to a
+// plain string where a library needs one (SF Symbols tint, gradients, switches).
+const pairs = new Map<unknown, readonly [string, string]>();
+function make(k: ColorKey): ColorValue {
+  if (Platform.OS === 'ios') {
+    if (LIGHT[k] === DARK[k]) return LIGHT[k];
+    const c = DynamicColorIOS({ light: LIGHT[k], dark: DARK[k] });
+    pairs.set(c, [LIGHT[k], DARK[k]]);
+    return c;
+  }
+  return WEB_SCHEME === 'dark' ? DARK[k] : LIGHT[k];
+}
+
+export const C = Object.fromEntries((Object.keys(LIGHT) as ColorKey[]).map((k) => [k, make(k)])) as { [K in ColorKey]: ColorValue };
+
+/** A colour as a plain string for the given scheme (dynamic iOS colours → their light or dark half). */
+export function resolveColor(c: ColorValue | undefined, scheme: 'light' | 'dark'): string | undefined {
+  if (c === undefined || c === null) return undefined;
+  if (typeof c === 'string') return c;
+  const pair = pairs.get(c);
+  if (pair) return scheme === 'dark' ? pair[1] : pair[0];
+  return undefined;
+}
+
+/** The current scheme: iOS follows the iPhone setting live; the web stand keeps the one it loaded with. */
+export function useScheme(): 'light' | 'dark' {
+  const s = useColorScheme();
+  if (Platform.OS === 'web') return WEB_SCHEME;
+  return s === 'dark' ? 'dark' : 'light';
+}
+
+/** Plain-string colours for the current scheme (for libraries that need strings). */
+export function usePalette(): Palette {
+  return PALETTE[useScheme()];
+}
 
 // --serif: Georgia. Georgia ships with iOS, so the iPhone shows exactly the prototype's face.
 export const SERIF = Platform.select({ ios: 'Georgia', default: 'Georgia, "Times New Roman", serif' });

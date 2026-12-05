@@ -1,17 +1,22 @@
 // Flows that touch both the plan and the screen: add, pick files, complete, delete.
 import { haptic } from './haptic';
 import { Linking } from 'react-native';
-import { t } from '../i18n';
+import { getLang, t } from '../i18n';
 import { MAX_PICK } from '../model/constants';
-import { addBlockReason, allFiles, bundleFiles, docsBlocked, docsIn, dueOutside, restoreBlocked } from '../model/logic';
-import type { Media, Task } from '../model/types';
+import { addBlockReason, allFiles, bundleFiles, docsBlocked, docsIn, dueOutside, restoreBlocked, uid } from '../model/logic';
+import { completeRepeating, isRepeating } from '../model/repeat';
+import { COMPLETE_DELAY } from '../model/checkMotion';
+import { shortDate } from '../i18n/format';
+import { notifyStatus, requestNotify } from '../notify/notify';
+import type { Media, TagColor, Task } from '../model/types';
 import { importAsset } from '../storage/media';
 import { pick, type PickKind } from '../storage/pickers';
 import { useApp } from './AppState';
 import { useUI, type SheetRoute } from './UI';
 import { animateLayout } from './motion';
 
-const COMPLETE_DELAY = 1000; // check → card fades (0.65 s + 0.3 s) → leaves the board
+// COMPLETE_DELAY: tick → the card is gathered away → leaves the board (model/checkMotion.ts).
+const REPEAT_DELAY = 600; // a repeating task: the tick shows, the card stays (it does not fade)
 
 export { haptic } from './haptic';
 
@@ -100,8 +105,10 @@ export function useActions() {
   };
 
   /** After adding or saving: show the board where the task is visible. */
-  const showSaved = (listId: string, due: string) => {
+  const showSaved = (listId: string, due: string, color?: TagColor) => {
     ui.showBoard(ui.list === 'done' || (ui.list !== 'all' && listId !== ui.list) ? 'all' : ui.list);
+    // A colour chip that would hide the saved task is turned off.
+    if (ui.color && color !== ui.color) ui.setColor(null);
     if (due && dueOutside(due, ui.period, ui.anchor)) {
       const [y, m, d] = due.split('-').map(Number);
       ui.setAnchor(new Date(y, m - 1, d, 12));
@@ -115,7 +122,8 @@ export function useActions() {
     ui.openSheet(!task.cover && !task.files.length ? { name: 'note', id } : { name: 'detail', id });
   };
 
-  const toggleDone = (id: string, done?: () => void) => {
+  /** `swiped`: the card has already slid off by swipe, so it leaves at once (no tick on a card nobody sees). */
+  const toggleDone = (id: string, done?: () => void, swiped = false) => {
     const task = app.data.tasks.find((x) => x.id === id);
     if (!task || ui.completing.has(id)) return;
     if (restoreBlocked(app.data, task, app.pro)) {
@@ -126,7 +134,22 @@ export function useActions() {
     if (task.done && !task.demo && !requireDocs(docsIn(allFiles(task)))) return;
     const before = task.done;
     haptic(before ? 'light' : 'success');
-    ui.setCompleting(id, true);
+    const repeating = !before && !task.demo && isRepeating(task);
+    if (!swiped || repeating) ui.setCompleting(id, true);
+    if (repeating) {
+      // Repeating (1.2 step 5): the tick shows, then the card stays and moves to its next date;
+      // a done copy (with the photo) goes to «Выполненные».
+      setTimeout(() => {
+        animateLayout();
+        const { copy, patch } = completeRepeating(task, new Date(), uid(), Date.now());
+        const undo = app.completeRepeat(id, copy, patch);
+        ui.setCompleting(id, false);
+        done?.();
+        const [y, m, d] = (patch.due as string).split('-').map(Number);
+        ui.toast(t('nextOn', { date: shortDate(new Date(y, m - 1, d, 12), getLang()) }), { label: t('undo'), run: () => { animateLayout(); undo(); } });
+      }, REPEAT_DELAY);
+      return;
+    }
     setTimeout(() => {
       animateLayout();
       if (task.demo && !before) {
@@ -137,11 +160,11 @@ export function useActions() {
         ui.toast(t('taskDone'), { label: t('undo'), run: () => { animateLayout(); undo(); } });
         return;
       }
-      app.updateTask(id, { done: !before });
+      app.updateTask(id, { done: !before, doneAt: !before ? Date.now() : undefined });
       ui.setCompleting(id, false);
       done?.();
-      ui.toast(t(!before ? 'taskDone' : 'taskRestored'), { label: t('undo'), run: () => app.updateTask(id, { done: before }) });
-    }, COMPLETE_DELAY);
+      ui.toast(t(!before ? 'movedToDone' : 'taskRestored'), { label: t('undo'), run: () => app.updateTask(id, { done: before }) });
+    }, swiped && !repeating ? 0 : COMPLETE_DELAY);
   };
 
   const deleteTask = (id: string) => {
@@ -170,5 +193,14 @@ export function useActions() {
     ui.openSheet({ name: 'share', ids: items.map((x) => x.id), title, back });
   };
 
-  return { requireSpace, requireDocs, openAdd, pickFiles, newFiles, showSaved, openTask, toggleDone, deleteTask, clearDone, shareTasks };
+  /** A reminder was chosen in a task: ask for notifications if never asked; say so if they are off. */
+  const askNotify = (minutes: number) => {
+    if (minutes < 0) return;
+    notifyStatus().then((st) => {
+      if (st === 'undetermined') requestNotify().then(() => app.updateSettings({ notifyAsked: true }));
+      else if (st === 'denied') ui.toast(t('notifyDenied'));
+    });
+  };
+
+  return { askNotify, requireSpace, requireDocs, openAdd, pickFiles, newFiles, showSaved, openTask, toggleDone, deleteTask, clearDone, shareTasks };
 }

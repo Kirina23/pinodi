@@ -63,7 +63,7 @@ export function useEngagement() {
       // After the "Task added" toast, when nothing else is open.
       setTimeout(() => {
         const u = uiRef.current;
-        if (!u.sheet && !u.offer && !u.ctx && !dataRef.current.settings.notifyAsked) u.openSheet({ name: 'notifyAsk' });
+        if (!u.sheet && !u.offer && !u.ctx && !u.tour && !dataRef.current.settings.notifyAsked) u.openSheet({ name: 'notifyAsk' });
       }, 1300);
     });
   }, [own, app.ready]);

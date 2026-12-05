@@ -53,7 +53,7 @@ test('a task with a time gets one message exactly then', () => {
   assert.equal(r.length, 1);
   assert.equal(r[0].kind, 'time');
   assert.equal(r[0].title, 'Стоматолог');
-  assert.equal(r[0].body, 'Время задачи — 09:30');
+  assert.equal(r[0].body, 'Время задачи: 09:30');
   assert.equal(r[0].at, taskStart({ due: day(1), time: '09:30' }));
   assert.equal(planReminders(d, now, 'ru', { ...only, atTime: false }).length, 0, 'can be turned off');
 });

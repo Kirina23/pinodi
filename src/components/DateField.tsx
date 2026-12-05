@@ -11,7 +11,7 @@ export function DateField({ value, onChange, label, lang, testID }: { value: str
   const d = parseISO(value);
   const text = fullDate(d, isLang(lang) ? lang : 'en');
   return (
-    <View testID={testID} style={{ position: 'relative', backgroundColor: 'rgba(118,118,128,0.12)', borderRadius: 7, paddingHorizontal: 11, minHeight: 34, justifyContent: 'center' }}>
+    <View testID={testID} style={{ position: 'relative', backgroundColor: C.fill, borderRadius: 7, paddingHorizontal: 11, minHeight: 34, justifyContent: 'center' }}>
       <T style={{ fontSize: 16, color: C.ink }}>{text}</T>
       {createElement('input', {
         type: 'date',
