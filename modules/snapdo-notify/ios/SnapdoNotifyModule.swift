@@ -18,6 +18,15 @@ public final class SnapdoNotifyModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SnapdoNotify")
 
+    // 1.3 (Владислав, «напоминание не пришло»): without a delegate iOS stays silent when a reminder
+    // comes while Pinodi is open. Now it shows as a banner with sound, like in Reminders.
+    OnCreate {
+      let center = UNUserNotificationCenter.current()
+      if center.delegate == nil {
+        center.delegate = SnapdoForegroundPresenter.shared
+      }
+    }
+
     // "granted" | "denied" | "undetermined"
     AsyncFunction("status") { () async -> String in
       let settings = await UNUserNotificationCenter.current().notificationSettings()
@@ -76,5 +85,28 @@ public final class SnapdoNotifyModule: Module {
     @unknown default:
       return "undetermined"
     }
+  }
+}
+
+/// Shows Pinodi's reminders even while Pinodi is on screen (iOS hides them by default then).
+/// `delegate` is weak, so the one shared instance keeps it alive.
+final class SnapdoForegroundPresenter: NSObject, UNUserNotificationCenterDelegate {
+  static let shared = SnapdoForegroundPresenter()
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    completionHandler([.banner, .list, .sound])
+  }
+
+  // A tap on a reminder just opens Pinodi.
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    completionHandler()
   }
 }

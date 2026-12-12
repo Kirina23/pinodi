@@ -118,6 +118,8 @@ export interface Settings {
   lang?: Lang;
   /** Colour labels turned off in the menu (1.2): no chips, no dots, no «Цвет» row; the colours stay saved. */
   colorsOff?: boolean;
+  /** Light or dark chosen in the menu (1.3); unset = as the iPhone. */
+  theme?: 'light' | 'dark';
 }
 
 /** One task's event in the calendar: which event, in which calendar, made from which version of the task. */

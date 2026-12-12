@@ -3,7 +3,7 @@
 import { getLocales } from 'expo-localization';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { ReservedRegionsProvider } from 'react-native-reserved-regions';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -20,6 +20,7 @@ import { NotifyAskSheet, NotifySheet } from './src/sheets/NotifySheets';
 import { NoteSheet } from './src/sheets/NoteSheet';
 import { OfferHost } from './src/overlays/Offer';
 import { INTRO, LaunchIntro } from './src/overlays/LaunchIntro';
+import { applyTheme } from './src/theme/applyTheme';
 import { TourHost } from './src/overlays/Tour';
 import { useFirstRun } from './src/state/useFirstRun';
 import { useEngagement } from './src/state/useEngagement';
@@ -85,6 +86,11 @@ function Root() {
   // The language chosen in the menu, or the device's. Set before anything below renders its text.
   const lang = data.settings.lang ?? DEVICE_LANG;
   if (getLang() !== lang) setLang(lang);
+  // 1.3: light / dark from the menu (unset = as the iPhone).
+  const theme = data.settings.theme;
+  useEffect(() => {
+    if (ready) applyTheme(theme);
+  }, [ready, theme]);
   useEngagement();
   useCalendarSync();
   // launch animation: the board settles from 96 % while the icon flies away (LaunchIntro hides the splash)

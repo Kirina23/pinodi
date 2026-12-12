@@ -7,14 +7,16 @@ import { DateField } from '../components/DateField';
 import { RemindRow, RepeatRow, TimeRow, WhenChips } from '../components/WhenRows';
 import { withDue } from '../model/repeat';
 import { DoneBar } from '../components/DoneBar';
-import { Icon } from '../components/Icon';
 import { ListPicker } from '../components/ListPicker';
 import { ColorRow } from '../components/ColorPicker';
 import { ScanChips } from '../components/ScanChips';
 import { AttachmentRows, VideoPlayer, fitHeight } from '../components/Media';
 import { ZoomBox } from '../components/ZoomBox';
-import { ActionRow, FormRow, FormRows, IconButton, SheetTitle, T, Tap, serif, useGrow } from '../components/ui';
+import { ActionRow, FormRow, FormRows, IconButton, SheetTitle, T, serif, useGrow } from '../components/ui';
 import { useScreen } from '../hooks/useScreen';
+import { SheetPinned } from '../components/SheetHost';
+import { TaskSheetBar } from '../components/TaskSheetBar';
+import { NoteField } from '../components/NoteField';
 import { getLang, t } from '../i18n';
 import { defaultDue, todayNoon } from '../model/logic';
 import { NoDateButton } from './AddSheets';
@@ -36,7 +38,6 @@ export function DetailSheet({ id }: { id: string }) {
   const [title, setTitle] = useState(task?.title ?? '');
   const [note, setNote] = useState(task?.note ?? '');
   const titleGrow = useGrow(44);
-  const noteGrow = useGrow(32);
 
   // Save without a "Save" button: shortly after typing stops, and when the sheet closes.
   // A photo may have no caption, so an empty caption is saved too.
@@ -82,41 +83,44 @@ export function DetailSheet({ id }: { id: string }) {
     }
   };
 
+  const header = (
+    <TaskSheetBar
+      done={done}
+      pending={pending}
+      onToggle={() => {
+        save();
+        setPending(true);
+        act.toggleDone(id, () => ui.closeAll());
+      }}
+      onFinish={() => {
+        save();
+        ui.closeAll();
+      }}
+      testID="detail"
+    >
+      <IconButton
+        icon="share"
+        label={t('shareTask')}
+        onPress={() => {
+          save();
+          act.shareTasks([{ ...task, title: title.trim(), note: note.trim() }], name, back);
+        }}
+        testID="detail-share"
+      />
+      <IconButton
+        icon="more"
+        label={t('taskActions')}
+        onPress={() => {
+          save();
+          ui.openSheet({ name: 'cardMenu', id, back });
+        }}
+        testID="detail-menu"
+      />
+    </TaskSheetBar>
+  );
+
   return (
-    <View>
-      {/* .detail-toolbar */}
-      <View style={styles.toolbar}>
-        <IconButton
-          icon="close"
-          label={t('backToTasks')}
-          onPress={() => {
-            save();
-            ui.closeAll();
-          }}
-          iconSize={18}
-          testID="detail-close"
-        />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <IconButton
-            icon="share"
-            label={t('shareTask')}
-            onPress={() => {
-              save();
-              act.shareTasks([{ ...task, title: title.trim(), note: note.trim() }], name, back);
-            }}
-            testID="detail-share"
-          />
-          <IconButton
-            icon="more"
-            label={t('taskActions')}
-            onPress={() => {
-              save();
-              ui.openSheet({ name: 'cardMenu', id, back });
-            }}
-            testID="detail-menu"
-          />
-        </View>
-      </View>
+    <SheetPinned header={header} testID="detail">
       {task.done && !pending ? (
         <DoneBar
           onRestore={() => {
@@ -131,29 +135,14 @@ export function DetailSheet({ id }: { id: string }) {
           testID="detail-donebar"
         />
       ) : null}
-      {/* .detail-title: round check + the caption, editable in place */}
+      {/* .detail-title: the caption, editable in place (the circle moved to the top bar in 1.3) */}
       <View style={styles.titleRow}>
-        <Tap
-          style={styles.check}
-          disabled={pending}
-          onPress={() => {
-            save();
-            setPending(true);
-            act.toggleDone(id, () => ui.closeAll());
-          }}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: done }}
-          accessibilityLabel={done ? t('restoreTask') : t('completeTask')}
-          testID="detail-check"
-        >
-          <View style={[styles.ring, done && styles.ringDone]}>{done ? <Icon name="check" size={19} color={C.bg} weight="bold" bounceKey={pending ? 1 : undefined} /> : null}</View>
-        </Tap>
         <TextInput
           value={title}
           onChangeText={setTitle}
           multiline
           scrollEnabled={false}
-          blurOnSubmit
+          submitBehavior="blurAndSubmit"
           returnKeyType="done"
           maxLength={120}
           placeholder={t('captionPlaceholder')}
@@ -195,20 +184,7 @@ export function DetailSheet({ id }: { id: string }) {
           testID="scan"
         />
       ) : null}
-      <TextInput
-        value={note}
-        onChangeText={setNote}
-        multiline
-        scrollEnabled={false}
-        maxLength={3000}
-        placeholder={t('noteOptional')}
-        placeholderTextColor={C.placeholder}
-        onContentSizeChange={noteGrow.onContentSizeChange}
-        style={[styles.note, noteGrow.style]}
-        accessibilityLabel={t('noteLabel')}
-        maxFontSizeMultiplier={1.4}
-        testID="detail-note"
-      />
+      <NoteField value={note} onChange={setNote} testID="detail-note" />
       <FormRows>
         <FormRow icon="calendar" label={t('when')}>
           {task.due ? (
@@ -231,7 +207,7 @@ export function DetailSheet({ id }: { id: string }) {
         </>
       ) : null}
       <T style={styles.saved}>{t('savedAuto')}</T>
-    </View>
+    </SheetPinned>
   );
 }
 
@@ -264,17 +240,10 @@ export function VideoSheet({ media, title }: { media: Media; title: string }) {
 
 const styles = StyleSheet.create({
   photoHint: { fontSize: 12, color: C.muted, textAlign: 'center', marginTop: 8 },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
   // .detail-title{gap:7px;margin:10px 0 18px}  h2{font:400 31px/1.12 serif;letter-spacing:-.8px}
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 10, marginBottom: 18 },
-  check: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -7 },
-  // .detail-ring{30px;border:1.5px solid var(--ink)}  .checked{background:var(--ink)}
-  ring: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' },
-  ringDone: { backgroundColor: C.ink },
   // The caption: serif, as before, but a field — tap and type.
   title: { ...serif, flex: 1, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, color: C.ink, paddingVertical: 4, paddingHorizontal: 0, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
-  // .detail-note{font-size:15px;line-height:1.6;margin-top:17px}
-  note: { fontSize: 15, lineHeight: 24, marginTop: 14, marginBottom: 6, color: C.ink, paddingVertical: 4, paddingHorizontal: 0, textAlignVertical: 'top', ...({ outlineStyle: 'none' } as object) },
   saved: { fontSize: 12, lineHeight: 16, color: C.muted, marginTop: 16 },
   // .meta{gap:10px;color:var(--muted);font-size:13px;margin-top:15px}
   meta: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 15 },

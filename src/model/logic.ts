@@ -303,6 +303,7 @@ export function normaliseData(raw: unknown): AppData | null {
     view: s.view === 'list' ? 'list' : undefined,
     lang: isLang(s.lang) ? s.lang : undefined,
     colorsOff: s.colorsOff === true || undefined,
+    theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : undefined,
   };
   for (const k of Object.keys(settings) as (keyof Settings)[]) if (settings[k] === undefined) delete settings[k];
   return { version: 1, lists, tasks, settings };

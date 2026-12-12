@@ -50,6 +50,7 @@ export const SF = {
   zoomOut: 'minus.magnifyingglass',
   paperclip: 'paperclip',
   undo: 'arrow.uturn.backward',
+  theme: 'circle.lefthalf.filled',
 } as const satisfies Record<string, SFSymbol>;
 
 export type IconName = keyof typeof SF;

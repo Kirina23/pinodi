@@ -122,7 +122,9 @@ export function ContextMenuHost() {
   const scale = a.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] });
 
   return (
-    <View style={StyleSheet.absoluteFill} testID="ctx-menu">
+    // 1.3: while it fades out, nothing in it takes a tap — a quick second tap on «Выполнить» used
+    // to run it twice (done, then back).
+    <View style={StyleSheet.absoluteFill} pointerEvents={ui.ctx ? 'auto' : 'none'} testID="ctx-menu">
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: a }]}>
         <BlurView intensity={28} tint={scheme} style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: C.ctxDim }]} />

@@ -90,7 +90,8 @@ function OfferScreen() {
     try {
       const r = await buy(offer.id);
       if (r === 'purchased') {
-        app.setPro(await activeIds());
+        // 1.3: the plan just bought counts at once, even if StoreKit's list lags a moment behind.
+        app.setPro([...(await activeIds()), offer.id]);
         ui.closeOffer();
         ui.toast(t('proThanks'));
       } else if (r === 'pending') ui.toast(t('purchasePending'));

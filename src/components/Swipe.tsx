@@ -13,6 +13,7 @@ import { haptic } from '../state/haptic';
 import { C } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
 import { T, Tap } from './ui';
+import { t } from '../i18n';
 
 export type SwipeKind = 'done' | 'share' | 'list' | 'delete';
 export interface SwipeAction {
@@ -176,8 +177,8 @@ export function Swipe({
       </View>
       <Animated.View style={{ transform: [{ translateX: x }] }}>
         {children}
-        {/* While open, a tap on the card closes it instead of opening the task. */}
-        {open ? <Tap style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={lead.label} testID={`${testID}-shut`} /> : null}
+        {/* While open, a tap on the card closes it instead of opening the task (VoiceOver says «Закрыть», 1.3). */}
+        {open ? <Tap style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('close')} testID={`${testID}-shut`} /> : null}
       </Animated.View>
     </View>
   );

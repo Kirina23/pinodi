@@ -1,8 +1,10 @@
 // Local reminders on iPhone/iPad (modules/snapdo-notify). Without the native module
 // (e.g. an old build) everything quietly does nothing.
 import { SnapdoNotify, type NativeReminder, type NotifyStatus } from '../../modules/snapdo-notify';
+import { notifyGranted } from './events';
 
 export type { NotifyStatus };
+export { onNotifyGranted } from './events';
 
 export async function notifyStatus(): Promise<NotifyStatus> {
   try {
@@ -15,7 +17,9 @@ export async function notifyStatus(): Promise<NotifyStatus> {
 /** Shows the system permission dialog (only the first time iOS allows it). */
 export async function requestNotify(): Promise<NotifyStatus> {
   try {
-    return SnapdoNotify ? await SnapdoNotify.request() : 'denied';
+    const st: NotifyStatus = SnapdoNotify ? await SnapdoNotify.request() : 'denied';
+    if (st === 'granted') notifyGranted();
+    return st;
   } catch {
     return 'denied';
   }

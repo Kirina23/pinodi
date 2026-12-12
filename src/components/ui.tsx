@@ -164,13 +164,17 @@ export function FormRow({ icon, label, children }: { icon: IconName; label: stri
 /** Height for a multiline input that grows with its text (on iPhone and in the browser alike). */
 export function useGrow(min: number) {
   const [h, setH] = useState(0);
+  // iPhone (1.3, Васим и Владислав: «текст не переносится», «пропал после Return»): the field sizes
+  // itself to its text. A height set by hand from onContentSizeChange stayed one line tall whenever
+  // iOS did not report the new size, and every next line went under the field's edge, out of sight.
+  if (Platform.OS !== 'web') return { onContentSizeChange: undefined, style: { minHeight: min } };
   const onContentSizeChange = (e: { nativeEvent: { contentSize: { height: number } } }) => {
-    // iOS reports the text's own size (+2 for the 1 pt border); the browser reports scrollHeight,
-    // which already equals the box once the box is big enough — adding anything there would grow forever.
-    const next = Math.min(4000, Math.ceil(e.nativeEvent.contentSize.height) + (Platform.OS === 'web' ? 0 : 2));
-    // In the browser the box can only grow (scrollHeight never reports less than the box), and
-    // tiny differences are ignored, so the height can never ping-pong between two values.
-    setH((prev) => (Platform.OS === 'web' ? (next > prev + 2 ? next : prev) : Math.abs(prev - next) > 2 ? next : prev));
+    // The browser reports scrollHeight, which already equals the box once the box is big enough —
+    // adding anything there would grow forever.
+    const next = Math.min(4000, Math.ceil(e.nativeEvent.contentSize.height));
+    // The box can only grow (scrollHeight never reports less than the box), and tiny differences
+    // are ignored, so the height can never ping-pong between two values.
+    setH((prev) => (next > prev + 2 ? next : prev));
   };
   return { onContentSizeChange, style: { height: Math.max(min, h) } };
 }

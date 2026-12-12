@@ -1,5 +1,5 @@
 import { test, done, assert } from './_t';
-import { planReminders, namesLine, DEFAULT_NOTIFY } from '../src/model/reminders';
+import { planReminders, namesLine, DEFAULT_NOTIFY, taskRemind } from '../src/model/reminders';
 import { offerState, offerLeft, discountPercent, OFFER_AFTER_DAYS } from '../src/model/offer';
 import { iso, addDays } from '../src/i18n/format';
 import type { AppData, Task } from '../src/model/types';
@@ -64,6 +64,20 @@ test('names line: one, two, many; long titles shortened', () => {
 // ── One-time offer
 const H = 60 * 60 * 1000;
 const D = 24 * H;
+test('1.3: the reminder row says what will happen — «at the task time» off means no reminder for an unset task', () => {
+  const off = { ...DEFAULT_NOTIFY, atTime: false };
+  assert.equal(taskRemind({}, DEFAULT_NOTIFY), 0, 'unset + setting on: at the time');
+  assert.equal(taskRemind({}, off), -1, 'unset + setting off: none (the row used to say «at the time»)');
+  assert.equal(taskRemind({ remind: 10 }, off), 10, 'a choice made in the task wins');
+  assert.equal(taskRemind({ remind: -1 }, DEFAULT_NOTIFY), -1);
+  const at = (hh: number, mm: number) => `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  const d = data([task('Встреча', day(0), { time: at(14, 32) })]);
+  const quiet = { ...DEFAULT_NOTIFY, today: false, nudge: false };
+  const on = planReminders(d, now, 'ru', quiet).filter((r) => r.kind === 'time');
+  assert.equal(on.length, 1, 'a reminder 2 minutes ahead is planned');
+  assert.equal(new Date(on[0].at).getMinutes(), 32);
+  assert.equal(planReminders(d, now, 'ru', { ...quiet, atTime: false }).filter((r) => r.kind === 'time').length, taskRemind({}, { atTime: false }) < 0 ? 0 : 1, 'plan and row agree');
+});
 test('offer: only after 3 weeks, never for Pro', () => {
   const t0 = now.getTime();
   assert.equal(offerState({ firstOpenAt: t0 - 20 * D }, false, t0), 'none');

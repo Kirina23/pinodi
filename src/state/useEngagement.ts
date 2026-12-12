@@ -1,6 +1,7 @@
 // Things that happen around the board, not on it:
-//  • reminders are re-planned on launch, when the app goes to the background and when tasks or
-//    settings change (so the "come back" message always counts from the last visit);
+//  • reminders are re-planned on launch, when the app goes to the background or comes back, right
+//    after notifications are allowed, and when tasks or settings change (so the "come back" message
+//    always counts from the last visit);
 //  • after the first own task, one gentle question about reminders (once);
 //  • after 3 weeks without Pro, the one-time discount screen (once; the hour never restarts).
 import { useEffect, useRef } from 'react';
@@ -8,7 +9,7 @@ import { AppState as RNAppState } from 'react-native';
 import { getLang } from '../i18n';
 import { offerState } from '../model/offer';
 import { DEFAULT_NOTIFY, planReminders } from '../model/reminders';
-import { notifyStatus, scheduleReminders } from '../notify/notify';
+import { notifyStatus, onNotifyGranted, scheduleReminders } from '../notify/notify';
 import { useApp } from './AppState';
 import { useUI } from './UI';
 
@@ -25,7 +26,11 @@ export function useEngagement() {
   appRef.current = app;
 
   // ── Reminders
+  const readyRef = useRef(app.ready);
+  readyRef.current = app.ready;
   const replan = useRef(async () => {
+    // Never before the saved tasks are loaded: an empty plan would wipe the waiting reminders.
+    if (!readyRef.current) return;
     if ((await notifyStatus()) !== 'granted') return;
     const d = dataRef.current;
     const items = planReminders(d, new Date(), getLang(), d.settings.notify ?? DEFAULT_NOTIFY);
@@ -41,9 +46,20 @@ export function useEngagement() {
   useEffect(() => {
     const sub = RNAppState.addEventListener('change', (state) => {
       if (state === 'background') replan();
-      if (state === 'active') setTimeout(checkOffer, 800);
+      if (state === 'active') {
+        // 1.3: notifications may have just been turned on in the iPhone Settings.
+        replan();
+        setTimeout(checkOffer, 800);
+      }
     });
-    return () => sub.remove();
+    // 1.3: right after «Allow», not only when the app goes to the background.
+    const off = onNotifyGranted(() => {
+      replan();
+    });
+    return () => {
+      sub.remove();
+      off();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -226,3 +226,17 @@ export function captionEm(text: string) {
   for (const ch of text) em += /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/.test(ch) ? 1 : /[A-ZÀ-Ý]/.test(ch) ? 0.68 : 0.56;
   return em;
 }
+
+// ── Bottom sheet and the keyboard (1.3) ──────────────────────────────────────────────────────────
+// The sheet stays down to the screen's edge; the keyboard lies over its lower part (as in Apple's
+// apps), so the rounded corners of the iOS 26 keyboard show the sheet, not the dimmed board.
+
+/** How far the keyboard covers the window from the bottom (0 when hidden, or floating above it). */
+export function keyboardCover(windowHeight: number, keyboardTop: number) {
+  return Math.max(0, Math.round(windowHeight - keyboardTop));
+}
+
+/** Space under the sheet's content: the home bar's room only when nothing covers it. */
+export function sheetPadBottom(o: { card: boolean; keyboard: number; homeBar: number }) {
+  return 26 + (o.card || o.keyboard > 0 ? 0 : o.homeBar);
+}

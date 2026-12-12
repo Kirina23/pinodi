@@ -35,6 +35,8 @@ test('1.2 dark theme: text is readable in both modes', () => {
     assert.ok(contrast(p.line, p.card) >= 1.1, `${mode}: lines`);
     assert.ok(contrast(p.ink, p.dot) >= 7, `${mode}: icons on the white/dark dots in «Edit»`);
     assert.ok(contrast('#f0cf86', p.badge) >= 4.5, `${mode}: gold badge text`);
+    // 1.3: the «Pro» mark reads on both ends of its paper gradient.
+    assert.ok(contrast(p.proInk, p.proBgA) >= 4.5 && contrast(p.proInk, p.proBgB) >= 4.5, `${mode}: Pro mark ${contrast(p.proInk, p.proBgA).toFixed(1)}`);
   }
   // The round check is a white button with dark ink in both modes.
   assert.equal(DARK.checkInk, LIGHT.checkInk);

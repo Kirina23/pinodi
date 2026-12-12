@@ -43,6 +43,11 @@ export const LIGHT = {
   heroB: '#f6f1e5',
   // «−50 %» badges: a dark chip with gold text in both modes.
   badge: '#121210',
+  // 1.3: the «Pro» mark in the header once Pro is on — warm paper with a gold hairline.
+  proBgA: '#f4ead3',
+  proBgB: '#fbf6ea',
+  proLine: 'rgba(170,132,58,0.38)',
+  proInk: '#7d5f26',
 };
 
 export type Palette = { [K in keyof typeof LIGHT]: string };
@@ -79,6 +84,10 @@ export const DARK: Palette = {
   heroA: '#2b2619',
   heroB: '#1f1c15',
   badge: '#3a3527',
+  proBgA: '#2e2717',
+  proBgB: '#221e14',
+  proLine: 'rgba(240,207,134,0.3)',
+  proInk: '#f0cf86',
 };
 
 export const PALETTE = { light: LIGHT as Palette, dark: DARK };

@@ -14,6 +14,8 @@ import type { Period } from '../model/types';
 import { setTestPro, testSwitchAvailable } from '../purchases/store';
 import { useApp } from '../state/AppState';
 import { useUI } from '../state/UI';
+import { haptic } from '../state/haptic';
+import { ProCard } from '../components/ProCard';
 import { ListGroups } from '../screens/Main';
 import { C } from '../theme/tokens';
 
@@ -26,7 +28,7 @@ export function MenuSheet() {
   const lang = getLang();
   const custom = ui.list !== 'all' && ui.list !== 'done' && app.data.lists.some((l) => l.id === ui.list);
   const hasDemo = ui.list === 'all' && app.data.tasks.some((x) => x.demo);
-  const version = Application.nativeApplicationVersion || '1.2';
+  const version = Application.nativeApplicationVersion || '1.3';
   const build = Application.nativeBuildVersion || '1';
   const [status, setStatus] = useState<NotifyStatus | null>(null);
   useEffect(() => {
@@ -49,6 +51,7 @@ export function MenuSheet() {
   return (
     <View>
       <SheetTitle title={t('menu')} onClose={ui.closeSheet} closeLabel={t('close')} />
+      {app.pro ? <ProCard onPress={() => ui.openSheet({ name: 'pro', reason: 'info' })} /> : null}
       <ListGroups
         current={ui.list}
         onPick={(id) => {
@@ -70,7 +73,7 @@ export function MenuSheet() {
             {(['grid', 'list'] as const).map((v) => {
               const on = (v === 'list') === list;
               return (
-                <Tap key={v} style={[styles.segBtn, on && styles.segOn]} onPress={() => app.updateSettings({ view: v === 'list' ? 'list' : undefined })} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} testID={`view-${v}`}>
+                <Tap key={v} style={[styles.segBtn, on && styles.segOn]} hitSlop={SEG_SLOP} onPress={() => app.updateSettings({ view: v === 'list' ? 'list' : undefined })} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} testID={`view-${v}`}>
                   <T style={[styles.segText, on && styles.segTextOn]}>{v === 'grid' ? t('viewGrid') : t('viewList')}</T>
                 </Tap>
               );
@@ -133,6 +136,37 @@ export function MenuSheet() {
         testID="menu-open-camera"
       />
       <ActionRow icon="globe" label={t('language')} note={app.data.settings.lang ? LANG_NAMES[app.data.settings.lang] : t('langDevice')} onPress={() => ui.openSheet({ name: 'language', back: { name: 'menu' } })} testID="menu-language" />
+      {/* 1.3: light / dark by hand (Васим, @teoodrii); «Авто» follows the iPhone, as in 1.2. */}
+      <View style={styles.viewRow} testID="menu-theme">
+        <Icon name="theme" size={22} />
+        <T style={styles.viewLabel}>{t('themeLabel')}</T>
+        <View style={styles.seg} accessibilityRole="radiogroup">
+          {(['auto', 'light', 'dark'] as const).map((v) => {
+            const on = (app.data.settings.theme ?? 'auto') === v;
+            return (
+              <Tap
+                key={v}
+                style={[styles.segBtn, styles.segBtnTight, on && styles.segOn]}
+                hitSlop={SEG_SLOP}
+                onPress={() => {
+                  if (on) return;
+                  haptic('select');
+                  app.updateSettings({ theme: v === 'auto' ? undefined : v });
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                aria-checked={on}
+                accessibilityLabel={v === 'auto' ? t('themeAutoLabel') : v === 'light' ? t('themeLight') : t('themeDark')}
+                testID={`theme-${v}`}
+              >
+                <T style={[styles.segText, on && styles.segTextOn]} numberOfLines={1}>
+                  {v === 'auto' ? t('themeAuto') : v === 'light' ? t('themeLight') : t('themeDark')}
+                </T>
+              </Tap>
+            );
+          })}
+        </View>
+      </View>
       <ActionRow
         icon="tag"
         label={t('colorLabels')}
@@ -152,13 +186,15 @@ export function MenuSheet() {
         icon="help"
         label={t('tourMenu')}
         onPress={() => {
-          ui.closeAll();
+          // 1.3: answers at once — a tick in the hand and the screen dims while the menu slides away
+          // (it used to wait a third of a second with nothing on the screen).
+          haptic('light');
           ui.openList('all');
-          setTimeout(ui.startTour, 350);
+          ui.startTour();
         }}
         testID="menu-tour"
       />
-      <ActionRow icon="infinity" label={t('proName')} note={app.pro ? 'Pro' : `${activeCount(app.data)} / ${FREE_CARD_LIMIT}`} onPress={() => ui.openSheet({ name: 'pro', reason: 'info' })} testID="menu-pro" />
+      {app.pro ? null : <ActionRow icon="infinity" label={t('proName')} note={`${activeCount(app.data)} / ${FREE_CARD_LIMIT}`} onPress={() => ui.openSheet({ name: 'pro', reason: 'info' })} testID="menu-pro" />}
       {/* Web stand only (never in the iPhone app): try the app with and without Pro. */}
       {testSwitchAvailable() ? (
         <ActionRow
@@ -328,12 +364,16 @@ export function ListFormSheet({ id, taskId }: { id?: string; taskId?: string }) 
   );
 }
 
+// 38 pt segments in a 44 pt strip (1.3): the finger gets the whole strip.
+const SEG_SLOP = { top: 3, bottom: 3 };
+
 const styles = StyleSheet.create({
   // «View: Grid | List» — like an action row, with a two-part switch on the right.
   viewRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 15, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: C.line, paddingVertical: 10, paddingHorizontal: 6 },
   viewLabel: { flex: 1, fontSize: 16, color: C.ink },
   seg: { flexDirection: 'row', backgroundColor: C.soft, borderRadius: 12, padding: 3 },
-  segBtn: { minHeight: 34, paddingHorizontal: 14, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segBtn: { minHeight: 38, paddingHorizontal: 14, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segBtnTight: { paddingHorizontal: 11 },
   segOn: { backgroundColor: C.card, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   segText: { fontSize: 14, color: C.muted },
   segTextOn: { color: C.ink, fontWeight: '600' },

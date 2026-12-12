@@ -191,4 +191,11 @@ test('1.2 step 4: colour labels, filter chips, done date and view survive saving
   assert.equal(prefs.colorsOff, true, 'colour labels off survives');
   assert.equal(normaliseData({ ...d, settings: { lang: 'xx', colorsOff: 'yes' } })!.settings.lang, undefined, 'unknown language → the device one');
 });
+test('1.3: the theme chosen in the menu survives a restart; anything else means «as the iPhone»', () => {
+  const base = { lists: [], tasks: [] };
+  assert.equal(normaliseData({ ...base, settings: { theme: 'dark' } })!.settings.theme, 'dark');
+  assert.equal(normaliseData({ ...base, settings: { theme: 'light' } })!.settings.theme, 'light');
+  assert.equal(normaliseData({ ...base, settings: { theme: 'blue' } })!.settings.theme, undefined);
+  assert.equal('theme' in normaliseData({ ...base, settings: {} })!.settings, false);
+});
 done('logic');

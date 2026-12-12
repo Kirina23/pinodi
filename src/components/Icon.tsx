@@ -179,6 +179,12 @@ const DRAW: Record<IconName, Draw> = {
   ),
   paperclip: line('M19.6 11.2l-7.8 7.8a4.6 4.6 0 0 1-6.5-6.5l8.3-8.3a3 3 0 0 1 4.3 4.3l-8.1 8.1a1.5 1.5 0 0 1-2.1-2.1l7.4-7.4'),
   undo: line('M8.8 5.2 4.4 9.6 8.8 14M4.4 9.6h9.8a5.4 5.4 0 0 1 0 10.8h-3.2'),
+  theme: (c, sw) => (
+    <>
+      <Circle cx={12} cy={12} r={8.9} stroke={c} strokeWidth={sw} fill="none" />
+      <Path d="M12 3.1a8.9 8.9 0 0 0 0 17.8z" fill={c} />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 22, color = C.ink, weight = 'regular' }: IconProps) {

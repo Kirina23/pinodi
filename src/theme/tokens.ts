@@ -3,13 +3,15 @@
 //        --soft:#eeede7;--danger:#ae3630;--serif:Georgia,"Times New Roman",serif}
 import { DynamicColorIOS, Platform, useColorScheme, type ColorValue } from 'react-native';
 
-// 1.2 step 3 (table №1): dark theme, by the iPhone's own setting. On iPhone every colour below
-// is a light/dark pair that iOS switches by itself, even while the app is open. The web stand
-// picks one at load: the browser's dark mode, or «#dark=1» / «#dark=0» in the address.
+// 1.2 step 3 (table №1): dark theme, by the iPhone's own setting; 1.3: or light / dark chosen in the
+// menu (theme/applyTheme). On iPhone every colour below is a light/dark pair that iOS switches by
+// itself, even while the app is open. The web stand picks one at load: the menu's choice, else
+// the browser's dark mode, or «#dark=1» / «#dark=0» in the address.
 import { DARK, LIGHT, PALETTE, type ColorKey, type Palette } from './palette';
 export { PALETTE, type ColorKey, type Palette };
 
-function webDark(): boolean {
+/** Web stand: dark by the address («#dark=1» / «#dark=0») or the browser — what «Auto» means there. */
+export function webDarkByDevice(): boolean {
   try {
     const g = globalThis as { location?: { hash?: string }; matchMedia?: (q: string) => { matches: boolean } };
     const h = g.location?.hash ?? '';
@@ -19,6 +21,18 @@ function webDark(): boolean {
   } catch {
     return false;
   }
+}
+function webDark(): boolean {
+  // 1.3: the theme chosen in the menu wins (read straight from the saved plan, before anything loads).
+  try {
+    const raw = (globalThis as { localStorage?: Storage }).localStorage?.getItem('snapdo-data-v1');
+    const theme = raw ? (JSON.parse(raw) as { settings?: { theme?: unknown } }).settings?.theme : undefined;
+    if (theme === 'dark') return true;
+    if (theme === 'light') return false;
+  } catch {
+    // no saved plan yet
+  }
+  return webDarkByDevice();
 }
 /** Web stand only: the scheme chosen at load. */
 export const WEB_SCHEME: 'light' | 'dark' = Platform.OS === 'web' && webDark() ? 'dark' : 'light';

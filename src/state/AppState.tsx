@@ -1,6 +1,7 @@
 // The plan (tasks + lists) and Pro status, shared with the whole app.
 // Every change is saved to disk right away (debounced by a frame or two).
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState as RNAppState } from 'react-native';
 import { getLang } from '../i18n';
 import { normaliseData, referencedUris, reorder as reorderTasks, stepSize, todayNoon, uid } from '../model/logic';
 import { seedData } from '../model/seed';
@@ -105,10 +106,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   // Ask StoreKit what is active, and listen for renewals / refunds / purchases elsewhere.
+  // 1.3: and again whenever the app comes back — an offer code redeemed in the App Store, or a
+  // purchase made while Pinodi was in the background, shows up without a restart. That check only
+  // ever turns Pro on: the App Store's own purchase sheet also brings the app back, and a check
+  // that started a moment before the purchase finished must not switch fresh Pro off again.
+  // (An ended or refunded subscription is still noticed: by StoreKit's own updates and at launch.)
   useEffect(() => {
     if (!ready) return;
     activeIds().then(setPro).catch(() => {});
-    return onEntitlements(setPro);
+    const off = onEntitlements(setPro);
+    const sub = RNAppState.addEventListener('change', (st) => {
+      if (st !== 'active') return;
+      activeIds()
+        .then((ids) => {
+          if (ids.some((id) => PRODUCT_IDS.includes(id))) setPro(ids);
+        })
+        .catch(() => {});
+    });
+    return () => {
+      off();
+      sub.remove();
+    };
   }, [ready, setPro]);
 
   const api = useMemo<AppState>(

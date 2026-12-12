@@ -1,5 +1,5 @@
 import { test, done, assert } from './_t';
-import { cardLayout, columnsFor, boardZones, boardHeight, visibleIds, hitCard, boardColumns, sideBarPlan, sideBarHeight, sideBarRight, sideBarInStrip, sideBarStripTop, SIDEBAR, DUO_STRIP, listBoxes, swipeSizes, swipeEnd, captionSize, captionEm, swipeRubber, slideOutMs, SWIPE, ROW } from '../src/model/layout';
+import { cardLayout, columnsFor, boardZones, boardHeight, visibleIds, hitCard, boardColumns, sideBarPlan, sideBarHeight, sideBarRight, sideBarInStrip, sideBarStripTop, SIDEBAR, DUO_STRIP, listBoxes, swipeSizes, swipeEnd, captionSize, captionEm, swipeRubber, slideOutMs, SWIPE, ROW, keyboardCover, sheetPadBottom } from '../src/model/layout';
 import { LANGS } from '../src/i18n/langs';
 import { CHECK_MOTION as M, COMPLETE_DELAY, LEAVE } from '../src/model/checkMotion';
 import { t } from '../src/i18n';
@@ -166,5 +166,14 @@ test('1.2 tap on the circle: everything is seen before the card leaves', () => {
   assert.equal(LEAVE.opacity[LEAVE.opacity.length - 1], 1, 'starts fully visible');
   assert.ok(LEAVE.translateY[1] < 0 && LEAVE.translateY[0] > 0, 'lifts a little, then goes down');
   assert.ok(M.sink < 1 && M.pop > 1);
+});
+test('1.3: the sheet stays down under the keyboard — cover height, and no home-bar room while covered', () => {
+  assert.equal(keyboardCover(852, 852), 0, 'hidden');
+  assert.equal(keyboardCover(852, 852 - 336), 336, 'docked keyboard');
+  assert.equal(keyboardCover(852, 900), 0, 'off the screen (hardware keyboard)');
+  assert.equal(keyboardCover(852, 515.6), 336);
+  assert.equal(sheetPadBottom({ card: false, keyboard: 0, homeBar: 34 }), 60, 'bottom sheet: room for the home bar');
+  assert.equal(sheetPadBottom({ card: false, keyboard: 336, homeBar: 34 }), 26, 'keyboard covers the home bar');
+  assert.equal(sheetPadBottom({ card: true, keyboard: 0, homeBar: 34 }), 26, 'a card never sits on the home bar');
 });
 done('layout');

@@ -75,7 +75,8 @@ export function ProSheet({ reason }: { reason: ProReason }) {
     try {
       const r = await buy(chosen.id);
       if (r === 'purchased') {
-        app.setPro(await activeIds());
+        // 1.3: the plan just bought counts at once, even if StoreKit's list lags a moment behind.
+        app.setPro([...(await activeIds()), chosen.id]);
         ui.toast(t('proThanks'));
         ui.closeSheet();
       } else if (r === 'pending') ui.toast(t('purchasePending'));

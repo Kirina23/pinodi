@@ -69,7 +69,8 @@ export function Main() {
   const showContext = ui.period !== 'all' && ui.list !== 'done';
   // Free plan: "Улучшить ›" / "Upgrade ›" in the header row, left of Share and ☰.
   // After buying, the same place says "Pro".
-  const showPill = !ui.layout;
+  // 1.3 (Лиза): once Pro is bought the header has nothing about it; Pro is in the menu (ProCard).
+  const showPill = !ui.layout && !app.pro;
   // While the one-time offer runs, the same button shows its countdown and reopens it.
   const offerMaybe = !!data.settings.offerStartedAt && !app.pro;
   const now = useNow(offerMaybe);
@@ -159,7 +160,7 @@ export function Main() {
   const editButton = data.settings.view === 'list' ? null : <EditButton />;
   const actions = ui.layout ? null : (
     <>
-      {showPill ? <ProPill onPress={openPro} compact={scr.narrow} pro={app.pro} timer={offerOn ? countdown(offerLeft(data.settings, now)) : undefined} /> : null}
+      {showPill ? <ProPill onPress={openPro} compact={scr.narrow} timer={offerOn ? countdown(offerLeft(data.settings, now)) : undefined} /> : null}
       {side.plan?.top.includes('share') ? null : <IconButton icon="share" label={t('sharePlan')} onPress={() => act.shareTasks(currentTasks(data, ui.list, ui.period, ui.anchor), title)} testID="share" />}
       {/* ☰ — lists, renaming, period, card size, reminders, Pro (on iPhone Duo: in the side bar) */}
       {side.plan ? null : <IconButton icon="menu" label={t('menu')} onPress={() => ui.openSheet({ name: 'menu' })} testID="more" />}
@@ -515,11 +516,11 @@ function Board() {
 function ColorChips({ colors, value, onChange }: { colors: TagColor[]; value: TagColor | null; onChange: (c: TagColor | null) => void }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.chipsIn} testID="color-chips">
-      <Tap style={[styles.chip, !value && styles.chipOn]} onPress={() => onChange(null)} accessibilityRole="button" accessibilityState={{ selected: !value }} testID="chip-all">
+      <Tap style={[styles.chip, !value && styles.chipOn]} hitSlop={CHIP_SLOP} haptic="select" onPress={() => onChange(null)} accessibilityRole="button" accessibilityState={{ selected: !value }} testID="chip-all">
         <T style={[styles.chipText, !value && styles.chipTextOn]}>{t('filterAll')}</T>
       </Tap>
       {colors.map((c) => (
-        <Tap key={c} style={[styles.chip, value === c && styles.chipOn]} onPress={() => onChange(value === c ? null : c)} accessibilityRole="button" accessibilityState={{ selected: value === c }} accessibilityLabel={t('filterBy', { color: t(COLOR_NAME[c]) })} testID={`chip-${c}`}>
+        <Tap key={c} style={[styles.chip, value === c && styles.chipOn]} hitSlop={CHIP_SLOP} haptic="select" onPress={() => onChange(value === c ? null : c)} accessibilityRole="button" accessibilityState={{ selected: value === c }} accessibilityLabel={t('filterBy', { color: t(COLOR_NAME[c]) })} testID={`chip-${c}`}>
           <TagDot color={c} size={10} />
           <T style={[styles.chipText, value === c && styles.chipTextOn]}>{t(COLOR_NAME[c])}</T>
         </Tap>
@@ -693,9 +694,13 @@ function SideBar({ plan, top, bottom, right, title }: { plan: SidePlan; top: num
 /** Swipe buttons: the system colours Notes uses (white icons on them in light and dark). */
 const SWIPE_COLORS = { done: '#34c759', restore: '#8e8e93', share: '#3f8ef5', list: '#7b7bf5', delete: '#eb4e4d' } as const;
 
+// Colour filter chips: 34 pt to the eye, 44 pt to the finger (1.3).
+const CHIP_SLOP = { top: 5, bottom: 5 };
+
 const styles = StyleSheet.create({
-  chips: { marginBottom: 12, marginHorizontal: -4, flexGrow: 0 },
-  chipsIn: { gap: 8, paddingHorizontal: 4 },
+  // 5 pt of air above and below inside the strip, so the chips' 44 pt touch area fits in it.
+  chips: { marginTop: -5, marginBottom: 7, marginHorizontal: -4, flexGrow: 0 },
+  chipsIn: { gap: 8, paddingHorizontal: 4, paddingVertical: 5 },
   chip: { height: 34, paddingHorizontal: 14, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   chipText: { fontSize: 14, color: C.ink },

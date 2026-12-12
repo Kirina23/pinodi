@@ -108,8 +108,8 @@ export function planReminders(data: AppData, now: Date, lang: Lang, s: NotifySet
   const last = iso(addDays(now, DAYS_AHEAD));
   for (const task of own) {
     if (!task.due || !task.time) continue;
-    const before = task.remind ?? 0;
-    if (before < 0 || (s.atTime === false && task.remind === undefined)) continue;
+    const before = taskRemind(task, s);
+    if (before < 0) continue;
     for (const day of datesBetween(task, iso(now), last)) {
       const start = taskStart({ due: day, time: task.time });
       const when = start - before * 60_000;
@@ -119,6 +119,16 @@ export function planReminders(data: AppData, now: Date, lang: Lang, s: NotifySet
   }
   timed.sort((a, b) => a.at - b.at).splice(MAX_TIMED);
   return [...byDay.values(), ...timed].sort((a, b) => a.at - b.at);
+}
+
+/**
+ * Minutes before the task's time its reminder comes, or −1 for none. A task where nothing was chosen
+ * follows the «At the task's time» setting. The task sheet shows exactly this (1.3: it used to say
+ * «At the time» while that setting was off, and no reminder came).
+ */
+export function taskRemind(task: Pick<Task, 'remind'>, s: Pick<NotifySettings, 'atTime'> = DEFAULT_NOTIFY): number {
+  if (task.remind !== undefined) return task.remind;
+  return s.atTime === false ? -1 : 0;
 }
 
 /** The moment a task with a date and a time starts (local time), in ms. */
