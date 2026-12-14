@@ -49,6 +49,7 @@ export function NotifySheet() {
     const on = s[key] !== false;
     return (
       <Tap
+        highlight
         style={[styles.row, !first && styles.sep]}
         onPress={() => set({ [key]: !on })}
         disabled={status === 'denied'}
@@ -95,7 +96,7 @@ export function NotifySheet() {
             {HOURS.map((h) => {
               const on = s.hour === h;
               return (
-                <Tap key={h} onPress={() => set({ hour: h })} style={[styles.hour, on && styles.hourOn]} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${h}:00`} testID={`notify-hour-${h}`}>
+                <Tap scale haptic="select" key={h} onPress={() => set({ hour: h })} style={[styles.hour, on && styles.hourOn]} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${h}:00`} testID={`notify-hour-${h}`}>
                   <T style={[styles.hourText, on && { color: C.bg }]}>{`${h}:00`}</T>
                 </Tap>
               );

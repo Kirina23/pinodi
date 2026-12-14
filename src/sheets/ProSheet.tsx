@@ -118,7 +118,7 @@ export function ProSheet({ reason }: { reason: ProReason }) {
     const on = chosen?.id === p.id;
     const isYear = p.id === PRODUCT_YEARLY;
     return (
-      <Tap key={p.id} style={[styles.plan, on && styles.planOn]} onPress={() => setSelected(p.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${label}, ${t(isYear ? 'perYear' : 'perMonth', { price: p.displayPrice })}${isYear && p.trialDays ? `, ${t('trialDays', { days: dayCount(p.trialDays, lang) })}` : ''}`} testID={`plan-${isYear ? 'year' : 'month'}`}>
+      <Tap scale haptic={on ? undefined : 'select'} key={p.id} style={[styles.plan, on && styles.planOn]} onPress={() => setSelected(p.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${label}, ${t(isYear ? 'perYear' : 'perMonth', { price: p.displayPrice })}${isYear && p.trialDays ? `, ${t('trialDays', { days: dayCount(p.trialDays, lang) })}` : ''}`} testID={`plan-${isYear ? 'year' : 'month'}`}>
         <View style={styles.planTop}>
           <T style={styles.planName}>{label}</T>
           <View style={[styles.radio, on && styles.radioOn]}>{on ? <Icon name="check" size={12} color={C.bg} weight="bold" /> : null}</View>
@@ -177,6 +177,7 @@ export function ProSheet({ reason }: { reason: ProReason }) {
       {hasDemo && !app.pro ? (
         // Tip: the example cards can go right away (they don't count, but they fill the board).
         <Tap
+          scale
           style={styles.demoTip}
           onPress={() => {
             const undo = app.clearExamples();

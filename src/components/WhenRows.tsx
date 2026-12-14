@@ -20,7 +20,7 @@ export function TimeRow({ due, time, onChange, testID }: { due: string; time?: s
       {time ? (
         <TimeField value={time} onChange={onChange} label={t('taskTime')} lang={getLang()} testID={testID} />
       ) : (
-        <Tap onPress={() => onChange(defaultTime(due, new Date()))} style={s.add} accessibilityLabel={t('addTime')} testID={`${testID}-add`}>
+        <Tap scale onPress={() => onChange(defaultTime(due, new Date()))} style={s.add} accessibilityLabel={t('addTime')} testID={`${testID}-add`}>
           <T style={s.addText}>{t('addTime')}</T>
         </Tap>
       )}
@@ -52,6 +52,7 @@ export function RemindRow({ value, onChange, testID }: { value?: number; onChang
         <View style={s.hint} testID={`${testID}-hint`}>
           <T style={s.hintText}>{hint === 'denied' ? t('notifyDenied') : t('remindNeedsAllow')}</T>
           <Tap
+            scale
             style={s.hintBtn}
             hitSlop={6}
             onPress={() => {
@@ -78,11 +79,11 @@ export function RemindRow({ value, onChange, testID }: { value?: number; onChang
 export function WhenChips({ time, onRemoveDate, onRemoveTime, testID, style }: { time?: string; onRemoveDate: () => void; onRemoveTime: () => void; testID: string; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[s.row, style]}>
-      <Tap style={s.chip} onPress={onRemoveDate} testID={`${testID}-nodue`}>
+      <Tap scale style={s.chip} onPress={onRemoveDate} testID={`${testID}-nodue`}>
         <T style={s.chipText}>{t('removeDate')}</T>
       </Tap>
       {time ? (
-        <Tap style={s.chip} onPress={onRemoveTime} testID={`${testID}-notime`}>
+        <Tap scale style={s.chip} onPress={onRemoveTime} testID={`${testID}-notime`}>
           <T style={s.chipText}>{t('removeTime')}</T>
         </Tap>
       ) : null}

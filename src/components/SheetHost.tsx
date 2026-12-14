@@ -31,6 +31,15 @@ interface Frame {
 }
 const FrameCtx = createContext<Frame | null>(null);
 
+// 1.3 (Duo): the width a sheet's content really has. A photo sized from the screen ran past the
+// sheet's edge where the sheet is narrower than the screen: next to the camera strip, on one side
+// of the fold, in Split View.
+const ContentWidthCtx = createContext<number | null>(null);
+/** Inner width of the open sheet (null outside a sheet). */
+export function useSheetContentWidth(): number | null {
+  return useContext(ContentWidthCtx);
+}
+
 /**
  * The top bar stays where it is; only what is under it scrolls (1.3, Владислав: «пришлось
  * вернуться наверх, чтобы закрыть карточку»). A thin line under the bar shows once content
@@ -163,6 +172,7 @@ export function SheetHost({ render }: { render: (r: SheetRoute) => React.ReactNo
   // Bottom sheet: the keyboard lies over its lower part, the sheet's own background fills that part.
   const under = centred ? 0 : kb;
   const pinned = PINNED_SHEETS.has(route.name);
+  const sheetW = Math.min(560, width - areaLeft - areaRight);
   const frame: Frame = { pad: scr.narrow ? 15 : 20, drag: barPan.panHandlers, bottom: sheetPadBottom({ card: centred || !!book, keyboard: under, homeBar: insets.bottom }) };
 
   const translateY = Animated.add(shown.interpolate({ inputRange: [0, 1], outputRange: [centred ? 40 : Math.min(700, height), 0] }), drag);
@@ -185,7 +195,7 @@ export function SheetHost({ render }: { render: (r: SheetRoute) => React.ReactNo
           testID="sheet"
           style={[
             styles.sheet,
-            { width: Math.min(560, width - areaLeft - areaRight), transform: [{ translateY }], paddingBottom: under },
+            { width: sheetW, transform: [{ translateY }], paddingBottom: under },
             centred || book ? styles.sheetCard : null,
             centred && !book ? { opacity: shown } : null,
           ]}
@@ -194,6 +204,7 @@ export function SheetHost({ render }: { render: (r: SheetRoute) => React.ReactNo
             <View style={styles.grabber} />
           </View>
           {/* Keyed by the sheet: a sheet opened from far down the menu starts at its top. */}
+          <ContentWidthCtx.Provider value={sheetW - 2 * frame.pad}>
           {pinned ? (
             <FrameCtx.Provider value={frame}>
               <View key={routeKey(route)} style={styles.frame}>
@@ -213,6 +224,7 @@ export function SheetHost({ render }: { render: (r: SheetRoute) => React.ReactNo
               {render(route)}
             </ScrollView>
           )}
+          </ContentWidthCtx.Provider>
         </Animated.View>
       </KeyboardAvoidingView>
     </View>

@@ -1,5 +1,6 @@
 // "Поделиться": a picture of the plan (makeBoard() from the prototype, drawn with views
 // and captured as PNG) or the plan as text.
+import { useSheetContentWidth } from '../components/SheetHost';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -137,7 +138,7 @@ export function ShareSheet({ ids, title }: { ids: string[]; title: string }) {
   }, []);
 
   const { height } = useMemo(() => boardGeometry(items), [items]);
-  const boxW = Math.min(scr.width, 560) - 40;
+  const boxW = useSheetContentWidth() ?? Math.min(scr.width, 560) - 40;
   const boxH = scr.height * 0.43;
   const scale = Math.min(boxW / W, boxH / height, 1.6);
 

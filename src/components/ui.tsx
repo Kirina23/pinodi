@@ -16,30 +16,41 @@ export function T({ style, ...p }: React.ComponentProps<typeof Text>) {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
- * Every button. Pressed: it dims smoothly (and, with `scale`, gives a little squeeze) — quick on
- * the way down, softer on the way back, like iOS — instead of flicking between two states.
- * Disabled: 38 % opacity. `haptic`: a light tap in the hand on press.
+ * Every button. It answers the finger the moment it lands (touch-down), not on release.
+ *  • default (text links): dims smoothly, quick on the way down, softer on the way back;
+ *  • `scale` (buttons, pills, chips): a little squeeze down, and a soft spring back up with a
+ *    hint of bounce — the button «comes back» like a real one (1.3);
+ *  • `highlight` (rows in lists and menus): the row's background lights up, the way iOS lists do,
+ *    instead of the whole row fading (1.3).
+ * Disabled: 38 % opacity. `haptic`: a tap in the hand on press, for meaningful choices only.
  */
-export function Tap({ style, disabled, scale, haptic: tick, onPressIn, onPressOut, onPress, ...p }: PressableProps & { style?: StyleProp<ViewStyle>; scale?: boolean; haptic?: HapticKind }) {
+export function Tap({ style, disabled, scale, highlight, haptic: tick, onPressIn, onPressOut, onPress, children, ...p }: PressableProps & { style?: StyleProp<ViewStyle>; scale?: boolean; highlight?: boolean; haptic?: HapticKind }) {
   const v = useRef(new Animated.Value(0)).current;
-  const go = (to: number, ms: number) => Animated.timing(v, { toValue: to, duration: ms, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start();
+  const native = Platform.OS !== 'web';
+  const down = () => Animated.timing(v, { toValue: 1, duration: 70, easing: Easing.out(Easing.quad), useNativeDriver: native }).start();
+  const up = () =>
+    scale
+      ? Animated.spring(v, { toValue: 0, stiffness: 420, damping: 19, mass: 1, useNativeDriver: native }).start()
+      : Animated.timing(v, { toValue: 0, duration: highlight ? 260 : 220, easing: Easing.out(Easing.quad), useNativeDriver: native }).start();
   const pressedStyle = disabled
     ? { opacity: 0.38 }
-    : {
-        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, scale ? 0.86 : 0.62] }),
-        ...(scale ? { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94] }) }] } : null),
-      };
+    : highlight
+      ? null
+      : {
+          opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, scale ? 0.88 : 0.62], extrapolate: 'clamp' }),
+          ...(scale ? { transform: [{ scale: v.interpolate({ inputRange: [-1, 0, 1], outputRange: [1.03, 1, 0.95] }) }] } : null),
+        };
   return (
     <AnimatedPressable
       accessibilityRole="button"
       {...p}
       disabled={disabled}
       onPressIn={(e) => {
-        go(1, 70);
+        down();
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        go(0, 220);
+        up();
         onPressOut?.(e);
       }}
       onPress={
@@ -51,7 +62,14 @@ export function Tap({ style, disabled, scale, haptic: tick, onPressIn, onPressOu
           : undefined
       }
       style={[style, pressedStyle]}
-    />
+    >
+      {(state) => (
+        <>
+          {highlight && !disabled ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.pressed, opacity: v }]} /> : null}
+          {typeof children === 'function' ? children(state) : children}
+        </>
+      )}
+    </AnimatedPressable>
   );
 }
 
@@ -110,7 +128,7 @@ export function SheetTitle({ title, onClose, closeLabel }: { title: string; onCl
 export function ActionRow({ icon, label, note, onPress, danger, first, right, testID, selected }: { icon?: IconName; label: string; note?: string; onPress: () => void; danger?: boolean; first?: boolean; right?: React.ReactNode; testID?: string; selected?: boolean }) {
   const color = danger ? C.danger : C.ink;
   return (
-    <Tap onPress={onPress} testID={testID} accessibilityLabel={note ? `${label}, ${note}` : label} accessibilityState={selected === undefined ? undefined : { selected }} style={[s.actionRow, first && { borderTopWidth: 0 }]}>
+    <Tap highlight onPress={onPress} testID={testID} accessibilityLabel={note ? `${label}, ${note}` : label} accessibilityState={selected === undefined ? undefined : { selected }} style={[s.actionRow, first && { borderTopWidth: 0 }]}>
       {icon ? <Icon name={icon} size={22} color={color} /> : null}
       {note && stackNote(label, note) ? (
         // A long note (other languages) goes under the label, so the label is never squeezed.

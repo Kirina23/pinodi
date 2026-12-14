@@ -154,7 +154,7 @@ export function ViewerHost() {
           <Tap style={styles.zoomBtn} onPress={() => zoomTo(scale / 1.35)} accessibilityLabel={t('zoomOut')} testID="zoom-out">
             <Icon name="minus" size={20} color="#deded7" />
           </Tap>
-          <Tap style={[styles.zoomBtn, styles.reset]} onPress={() => zoomTo(1)} accessibilityLabel={t('resetZoom')} testID="zoom-reset">
+          <Tap scale style={[styles.zoomBtn, styles.reset]} onPress={() => zoomTo(1)} accessibilityLabel={t('resetZoom')} testID="zoom-reset">
             <T style={{ color: '#deded7', fontSize: 12 }}>{Math.round(scale * 100)}%</T>
           </Tap>
           <Tap style={styles.zoomBtn} onPress={() => zoomTo(scale * 1.35)} accessibilityLabel={t('zoomIn')} testID="zoom-in">

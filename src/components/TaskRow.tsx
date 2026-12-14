@@ -28,6 +28,9 @@ export function TaskRow(p: { task: Task; w: number; h: number; today: Date; comp
   const shownDone = p.completing ? !task.done : task.done;
 
   const fade = useRef(new Animated.Value(1)).current;
+  // 1.3: the row gives under the finger like a card does (a small squeeze, a soft spring back).
+  const press = useRef(new Animated.Value(1)).current;
+  const squeeze = (to: number) => Animated.spring(press, { toValue: to, useNativeDriver: Platform.OS !== 'web', speed: to < 1 ? 50 : 18, bounciness: to < 1 ? 0 : 6 }).start();
   useEffect(() => {
     if (p.completing) Animated.timing(fade, { toValue: 0, duration: CHECK_MOTION.leaveMs, delay: CHECK_MOTION.leaveDelay, easing: Easing.bezier(0.5, 0, 0.75, 0), useNativeDriver: true }).start();
     else fade.setValue(1);
@@ -50,9 +53,11 @@ export function TaskRow(p: { task: Task; w: number; h: number; today: Date; comp
   }, []);
 
   return (
-    <Animated.View ref={webRef} style={[styles.row, { width: p.w, height: p.h, opacity: fade.interpolate({ inputRange: LEAVE.input, outputRange: LEAVE.opacity }), transform: [{ translateY: fade.interpolate({ inputRange: LEAVE.input, outputRange: LEAVE.translateY }) }, { scale: fade.interpolate({ inputRange: LEAVE.input, outputRange: LEAVE.scale }) }] }]} pointerEvents={p.completing ? 'none' : 'auto'}>
+    <Animated.View ref={webRef} style={[styles.row, { width: p.w, height: p.h, opacity: fade.interpolate({ inputRange: LEAVE.input, outputRange: LEAVE.opacity }), transform: [{ translateY: fade.interpolate({ inputRange: LEAVE.input, outputRange: LEAVE.translateY }) }, { scale: Animated.multiply(fade.interpolate({ inputRange: LEAVE.input, outputRange: LEAVE.scale }), press) }] }]} pointerEvents={p.completing ? 'none' : 'auto'}>
       <Pressable
-        style={({ pressed }) => [styles.press, pressed && { opacity: 0.86 }]}
+        style={({ pressed }) => [styles.press, pressed && { backgroundColor: C.pressed }]}
+        onPressIn={() => squeeze(0.985)}
+        onPressOut={() => squeeze(1)}
         onPress={p.onOpen}
         onLongPress={p.onLongPress}
         delayLongPress={Platform.OS === 'web' ? 550 : 380}

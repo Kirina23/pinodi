@@ -76,7 +76,7 @@ export function PhotoView({ media, height, radius = 18, onPress, label, testID }
   const img = <Image source={src} style={{ width: '100%', height, borderRadius: radius, backgroundColor: C.soft }} contentFit="contain" transition={120} accessibilityIgnoresInvertColors />;
   if (!onPress) return <View testID={testID}>{img}</View>;
   return (
-    <Tap onPress={onPress} accessibilityLabel={label} testID={testID}>
+    <Tap scale onPress={onPress} accessibilityLabel={label} testID={testID}>
       {img}
     </Tap>
   );
@@ -109,7 +109,7 @@ export function AttachmentRows({ files, onOpen, onRemove }: { files: Media[]; on
                 <IconButton icon="close" plain label={t('removeFileNamed', { name: f.name })} onPress={() => onRemove(f)} iconSize={17} testID={`remove-file-${i}`} />
               </>
             ) : (
-              <Tap style={styles.openRow} onPress={() => onOpen?.(f)} accessibilityLabel={f.name} testID={`file-${i}`}>
+              <Tap highlight style={styles.openRow} onPress={() => onOpen?.(f)} accessibilityLabel={f.name} testID={`file-${i}`}>
                 {body}
                 <Icon name={f.kind === 'file' ? 'share' : 'right'} size={17} color={C.muted} />
               </Tap>

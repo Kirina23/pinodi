@@ -42,7 +42,8 @@ export function useFirstRun(introDone: boolean) {
       if (!noTour && shouldShowTour(a.data)) {
         if (!u.sheet && !u.offer) u.startTour();
       } else openCamera();
-    }, 400);
+      // 1.3: a breath after the launch animation, so the board has landed before the tour begins.
+    }, 650);
     return () => clearTimeout(timer);
   }, [introDone, openCamera]);
 

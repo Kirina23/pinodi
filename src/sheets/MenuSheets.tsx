@@ -73,7 +73,7 @@ export function MenuSheet() {
             {(['grid', 'list'] as const).map((v) => {
               const on = (v === 'list') === list;
               return (
-                <Tap key={v} style={[styles.segBtn, on && styles.segOn]} hitSlop={SEG_SLOP} onPress={() => app.updateSettings({ view: v === 'list' ? 'list' : undefined })} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} testID={`view-${v}`}>
+                <Tap key={v} scale style={[styles.segBtn, on && styles.segOn]} hitSlop={SEG_SLOP} haptic={on ? undefined : 'select'} onPress={() => app.updateSettings({ view: v === 'list' ? 'list' : undefined })} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} testID={`view-${v}`}>
                   <T style={[styles.segText, on && styles.segTextOn]}>{v === 'grid' ? t('viewGrid') : t('viewList')}</T>
                 </Tap>
               );
@@ -146,6 +146,7 @@ export function MenuSheet() {
             return (
               <Tap
                 key={v}
+                scale
                 style={[styles.segBtn, styles.segBtnTight, on && styles.segOn]}
                 hitSlop={SEG_SLOP}
                 onPress={() => {

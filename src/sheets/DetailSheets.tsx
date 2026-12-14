@@ -14,7 +14,7 @@ import { AttachmentRows, VideoPlayer, fitHeight } from '../components/Media';
 import { ZoomBox } from '../components/ZoomBox';
 import { ActionRow, FormRow, FormRows, IconButton, SheetTitle, T, serif, useGrow } from '../components/ui';
 import { useScreen } from '../hooks/useScreen';
-import { SheetPinned } from '../components/SheetHost';
+import { SheetPinned, useSheetContentWidth } from '../components/SheetHost';
 import { TaskSheetBar } from '../components/TaskSheetBar';
 import { NoteField } from '../components/NoteField';
 import { getLang, t } from '../i18n';
@@ -32,6 +32,7 @@ export function DetailSheet({ id }: { id: string }) {
   const app = useApp();
   const act = useActions();
   const scr = useScreen();
+  const sheetInnerW = useSheetContentWidth();
   const lang = getLang();
   const task = app.data.tasks.find((x) => x.id === id);
   const [pending, setPending] = useState(false);
@@ -66,7 +67,8 @@ export function DetailSheet({ id }: { id: string }) {
   const name = title.trim() || task.title || t('untitled');
   const back: SheetRoute = { name: 'detail', id };
   const done = pending ? !task.done : task.done;
-  const mediaW = Math.min(scr.width, 560) - 40;
+  // The sheet's own inner width (on iPhone Duo the sheet can be narrower than the screen).
+  const mediaW = sheetInnerW ?? Math.min(scr.width, 560) - 40;
   const maxH = scr.height * 0.5;
   // The photo at full width. A tall one (a document, a long screenshot) gets a box of up to 62 % of
   // the screen and scrolls down inside it; two fingers zoom it right there; a tap opens it full screen.
@@ -229,7 +231,7 @@ export function CardMenuSheet({ id }: { id: string }) {
 export function VideoSheet({ media, title }: { media: Media; title: string }) {
   const ui = useUI();
   const scr = useScreen();
-  const w = Math.min(scr.width, 560) - 40;
+  const w = useSheetContentWidth() ?? Math.min(scr.width, 560) - 40;
   return (
     <View>
       <SheetTitle title={title} onClose={ui.closeSheet} closeLabel={t('close')} />

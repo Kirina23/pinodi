@@ -171,7 +171,7 @@ export function ContextMenuHost() {
       >
         <BlurView intensity={60} tint={scheme} style={StyleSheet.absoluteFill} />
         {items.map((it, i) => (
-          <Tap key={it.testID} style={[styles.row, i > 0 && styles.sep]} onPress={it.onPress} accessibilityRole="menuitem" accessibilityLabel={it.label} testID={it.testID}>
+          <Tap highlight key={it.testID} style={[styles.row, i > 0 && styles.sep]} onPress={it.onPress} accessibilityRole="menuitem" accessibilityLabel={it.label} testID={it.testID}>
             <T style={[styles.rowText, it.danger && { color: C.danger }]}>{it.label}</T>
             <Icon name={it.icon} size={19} color={it.danger ? C.danger : C.ink} />
           </Tap>

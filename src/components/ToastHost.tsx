@@ -39,6 +39,8 @@ export function ToastHost() {
         <T style={styles.text}>{shown.message}</T>
         {shown.action ? (
           <Tap
+            scale
+            haptic="light"
             testID="toast-action"
             onPress={() => {
               shown.action?.run();

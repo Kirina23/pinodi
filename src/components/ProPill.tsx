@@ -11,7 +11,7 @@ import { T, Tap } from './ui';
 export function ProPill({ onPress, compact, timer }: { onPress: () => void; compact?: boolean; /** "52:13" while the one-time offer runs */ timer?: string }) {
   const label = timer ? t('offerPill', { time: timer }) : t('upgradeNow');
   return (
-    <Tap onPress={onPress} style={styles.hit} accessibilityRole="button" accessibilityLabel={timer ? t('offerPillLabel', { time: timer }) : t('upgradeNow')} accessibilityHint={timer ? undefined : t('upgradeHint')} testID="pro-pill">
+    <Tap scale onPress={onPress} style={styles.hit} accessibilityRole="button" accessibilityLabel={timer ? t('offerPillLabel', { time: timer }) : t('upgradeNow')} accessibilityHint={timer ? undefined : t('upgradeHint')} testID="pro-pill">
       <View style={[styles.pill, compact && styles.pillCompact]}>
         <T style={[styles.text, compact && { fontSize: 13 }, !!timer && styles.timer]} maxFontSizeMultiplier={1.2} numberOfLines={1}>
           {label}

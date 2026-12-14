@@ -7,6 +7,7 @@ import type { TaskList } from '../model/types';
 import { C } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
 import { T, Tap } from './ui';
+import { haptic } from '../state/haptic';
 
 export function ListPicker({ lists, value, onChange, label, testID }: { lists: TaskList[]; value: string; onChange: (id: string) => void; label: string; testID?: string }) {
   const options = [{ id: '', name: t('noList') }, ...lists];
@@ -22,7 +23,7 @@ export function OptionRow<V extends string | number>({ icon, label, a11y, option
       <View style={styles.row}>
         <Icon name={icon} size={20} />
         <T style={styles.label}>{label}</T>
-        <Tap onPress={() => setOpen((o) => !o)} style={styles.value} accessibilityLabel={`${a11y ?? label}: ${current}`} accessibilityState={{ expanded: open }} testID={testID}>
+        <Tap highlight onPress={() => setOpen((o) => !o)} style={styles.value} accessibilityLabel={`${a11y ?? label}: ${current}`} accessibilityState={{ expanded: open }} testID={testID}>
           <T style={styles.valueText} numberOfLines={1}>
             {current}
           </T>
@@ -35,9 +36,11 @@ export function OptionRow<V extends string | number>({ icon, label, a11y, option
             const on = o.id === value;
             return (
               <Tap
+                highlight
                 key={key}
                 style={styles.option}
                 onPress={() => {
+                  if (!on) haptic('select');
                   onChange(o.id);
                   setOpen(false);
                 }}

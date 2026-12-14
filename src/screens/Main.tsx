@@ -45,12 +45,23 @@ function useSide() {
   const camera = regions
     .filter((r) => r.kind === 'occlusion' && r.frame.x + r.frame.width > scr.width - scr.insets.right)
     .reduce<number | null>((m, r) => Math.max(m ?? 0, r.frame.y + r.frame.height), null);
-  const top = inStrip ? sideBarStripTop(camera) : headTop - SIDEBAR.pad;
+  // 1.3 (Apple, «Designing for iPhone Duo» → Vertical controls: «When two apps share the inner
+  // display with Split View multitasking, each one places controls along its outer edge, so the
+  // left app has controls on the left»): when the system strip is on the left, the bar goes there.
+  const leftEdge = scr.insets.left - scr.appLeft;
+  const inLeftStrip = !inStrip && scr.insets.right < 20 && sideBarInStrip(leftEdge);
+  const cameraLeft = regions
+    .filter((r) => r.kind === 'occlusion' && r.frame.x < scr.insets.left)
+    .reduce<number | null>((m, r) => Math.max(m ?? 0, r.frame.y + r.frame.height), null);
+  const top = inStrip ? sideBarStripTop(camera) : inLeftStrip ? sideBarStripTop(cameraLeft) : headTop - SIDEBAR.pad;
   const plan: SidePlan | null = vertical ? sideBarPlan(scr.height - top - bottom) : null;
   const right = sideBarRight(inStrip ? scr.insets.right : edge) - (inStrip ? outside : 0);
+  /** Set only when the bar sits in a strip on the left: its distance from the left screen edge. */
+  const left = plan && inLeftStrip ? sideBarRight(scr.insets.left) - scr.appLeft : undefined;
   // In the strip the bar takes no width from the board: the board only keeps clear of the strip.
-  const padRight = !plan ? scr.padRight : inStrip ? edge + SIDEBAR.toBoard : right + SIDEBAR.width + SIDEBAR.toBoard - outside;
-  return { plan, top, bottom, right, padRight, headTop };
+  const padRight = !plan || left !== undefined ? scr.padRight : inStrip ? edge + SIDEBAR.toBoard : right + SIDEBAR.width + SIDEBAR.toBoard - outside;
+  const padLeft = left !== undefined ? leftEdge + SIDEBAR.toBoard : scr.padLeft;
+  return { plan, top, bottom, right, left, padRight, padLeft, headTop };
 }
 
 function animateNext() {
@@ -85,12 +96,13 @@ export function Main() {
   // the title shrinks to fit (down to 24 pt) or, if still too long, moves to its own line.
   const headTop = side.headTop;
   const padRight = side.padRight;
+  const padLeft = side.padLeft;
   const oneRow = scr.short;
   const [titleNatural, setTitleNatural] = useState(0);
   const [actionsW, setActionsW] = useState(0);
   const baseSize = scr.short || scr.narrow ? 30 : 36;
   const MIN_TITLE = 24;
-  const contentW = scr.appWidth - scr.padLeft - padRight;
+  const contentW = scr.appWidth - padLeft - padRight;
   const sizeFor = (room: number) => (titleNatural ? Math.floor((baseSize * (room - 4)) / titleNatural) : baseSize);
   const rowRoom = oneRow ? contentW - actionsW - 12 : contentW;
   const twoRows = oneRow && titleNatural > 0 && actionsW > 0 && sizeFor(rowRoom) < MIN_TITLE;
@@ -167,7 +179,7 @@ export function Main() {
     </>
   );
   const header = (
-    <View style={{ paddingTop: headTop, paddingBottom: showContext ? 0 : scr.short ? 12 : 18, paddingLeft: scr.padLeft, paddingRight: padRight }}>
+    <View style={{ paddingTop: headTop, paddingBottom: showContext ? 0 : scr.short ? 12 : 18, paddingLeft: padLeft, paddingRight: padRight }}>
       <View style={styles.titleMeasure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
         <T style={[styles.h1, { fontSize: baseSize, lineHeight: Math.round(baseSize * 1.12), letterSpacing: baseSize >= 33 ? -1 : -0.7 }]} numberOfLines={1} maxFontSizeMultiplier={1.15} onLayout={(e) => setTitleNatural(e.nativeEvent.layout.width)}>
           {title}
@@ -208,7 +220,7 @@ export function Main() {
         {showContext ? (
           // The period («Ноябрь 2026») sits right under the title, like a subtitle (44 pt to tap,
           // the text itself 4 pt below the title).
-          <View style={{ paddingLeft: scr.padLeft, paddingRight: padRight, paddingBottom: scr.short ? 6 : 10, marginTop: -9 }}>
+          <View style={{ paddingLeft: padLeft, paddingRight: padRight, paddingBottom: scr.short ? 6 : 10, marginTop: -9 }}>
             <Tap style={styles.periodCaption} onPress={() => ui.openSheet({ name: 'period' })} accessibilityLabel={`${t('choosePeriod')}: ${rangeText(ui.period, ui.anchor, lang)}`} testID="period-caption">
               <T style={styles.periodText}>{rangeText(ui.period, ui.anchor, lang)}</T>
               <Icon name="down" size={13} color={C.muted} weight="medium" />
@@ -217,7 +229,7 @@ export function Main() {
         ) : null}
         <Board />
       </View>
-      {side.plan ? <SideBar plan={side.plan} top={side.top} bottom={side.bottom} right={side.right} title={title} /> : <Fab />}
+      {side.plan ? <SideBar plan={side.plan} top={side.top} bottom={side.bottom} right={side.right} left={side.left} title={title} /> : <Fab />}
     </View>
   );
 }
@@ -231,6 +243,7 @@ function Board() {
   const scr = useScreen();
   const side = useSide();
   const padRight = side.padRight;
+  const padLeft = side.padLeft;
   const today = todayNoon();
   const all = useMemo(() => currentTasks(app.data, ui.list, ui.period, ui.anchor), [app.data, ui.list, ui.period, ui.anchor]);
   // Colour chips (1.2 step 4): only the colours used on this board; a chip whose colour is gone is off.
@@ -257,9 +270,9 @@ function Board() {
     if (listView && ui.layout) ui.setLayout(false);
   }, [listView, ui.layout, ui]);
 
-  const width = Math.max(100, scr.appWidth - scr.padLeft - padRight);
+  const width = Math.max(100, scr.appWidth - padLeft - padRight);
   const book = scr.fold?.dir === 'vertical' ? scr.fold : null;
-  const zones = useMemo(() => boardZones(width, book ? { x: book.x - (scr.appLeft + scr.padLeft), width: book.width } : null, GAP), [width, book, scr.appLeft, scr.padLeft]);
+  const zones = useMemo(() => boardZones(width, book ? { x: book.x - (scr.appLeft + padLeft), width: book.width } : null, GAP), [width, book, scr.appLeft, padLeft]);
   // iPad / Duo: ~230 pt per column (even on Duo landscape). iPhone in landscape: 4 instead of 3,
   // so more than one row fits on the short screen. iPhone portrait: the prototype's rule.
   const columns = zones.length > 1 ? undefined : scr.board ? boardColumns(width, scr.duoInner && scr.width > scr.height) : scr.short && width >= 700 ? 4 : undefined;
@@ -298,7 +311,7 @@ function Board() {
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
-  const boardLeftWin = scr.appLeft + scr.padLeft;
+  const boardLeftWin = scr.appLeft + padLeft;
   const toWindow = useCallback((b: CardBox) => ({ x: boardLeftWin + b.x, y: viewport.current.top + boardY.current + b.y - scrollY.current, w: b.w, h: b.h }), [boardLeftWin]);
 
   const step = useCallback(() => {
@@ -397,7 +410,7 @@ function Board() {
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingLeft: scr.padLeft, paddingRight: padRight, paddingBottom: (side.plan ? 40 : 110) + scr.insets.bottom, flexGrow: 1 }}
+        contentContainerStyle={{ paddingLeft: padLeft, paddingRight: padRight, paddingBottom: (side.plan ? 40 : 110) + scr.insets.bottom, flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
         scrollEnabled={!dragId && !pinching}
         scrollEventThrottle={16}
@@ -428,6 +441,7 @@ function Board() {
           <View style={styles.demoHint} testID="demo-hint">
             <T style={styles.demoHintText}>{t('demoHint')}</T>
             <Tap
+              scale
               style={styles.demoHintBtn}
               onPress={() => {
                 const undo = app.clearExamples();
@@ -516,11 +530,11 @@ function Board() {
 function ColorChips({ colors, value, onChange }: { colors: TagColor[]; value: TagColor | null; onChange: (c: TagColor | null) => void }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.chipsIn} testID="color-chips">
-      <Tap style={[styles.chip, !value && styles.chipOn]} hitSlop={CHIP_SLOP} haptic="select" onPress={() => onChange(null)} accessibilityRole="button" accessibilityState={{ selected: !value }} testID="chip-all">
+      <Tap scale style={[styles.chip, !value && styles.chipOn]} hitSlop={CHIP_SLOP} haptic="select" onPress={() => onChange(null)} accessibilityRole="button" accessibilityState={{ selected: !value }} testID="chip-all">
         <T style={[styles.chipText, !value && styles.chipTextOn]}>{t('filterAll')}</T>
       </Tap>
       {colors.map((c) => (
-        <Tap key={c} style={[styles.chip, value === c && styles.chipOn]} hitSlop={CHIP_SLOP} haptic="select" onPress={() => onChange(value === c ? null : c)} accessibilityRole="button" accessibilityState={{ selected: value === c }} accessibilityLabel={t('filterBy', { color: t(COLOR_NAME[c]) })} testID={`chip-${c}`}>
+        <Tap scale key={c} style={[styles.chip, value === c && styles.chipOn]} hitSlop={CHIP_SLOP} haptic="select" onPress={() => onChange(value === c ? null : c)} accessibilityRole="button" accessibilityState={{ selected: value === c }} accessibilityLabel={t('filterBy', { color: t(COLOR_NAME[c]) })} testID={`chip-${c}`}>
           <TagDot color={c} size={10} />
           <T style={[styles.chipText, value === c && styles.chipTextOn]}>{t(COLOR_NAME[c])}</T>
         </Tap>
@@ -558,7 +572,7 @@ function Empty({ kind, onAdd }: { kind: NonNullable<ReturnType<typeof emptyKind>
     );
   }
   return (
-    <Tap style={styles.empty} onPress={onAdd} accessibilityRole="button" accessibilityLabel={`${m.title}. ${t('addByTap')}`} testID={`empty-${kind}`}>
+    <Tap scale style={styles.empty} onPress={onAdd} accessibilityRole="button" accessibilityLabel={`${m.title}. ${t('addByTap')}`} testID={`empty-${kind}`}>
       {content}
     </Tap>
   );
@@ -572,7 +586,7 @@ export function ListGroups({ onPick, current }: { onPick: (id: string) => void; 
   const app = useApp();
   const { data } = app;
   const row = (id: string, name: string, icon: IconName, first: boolean) => (
-    <Tap key={id} style={[styles.listRow, !first && styles.listSep]} onPress={() => onPick(id)} accessibilityLabel={`${name}, ${listCount(data, id)}`} accessibilityState={current ? { selected: current === id } : undefined} testID={`list-${id}`}>
+    <Tap highlight key={id} style={[styles.listRow, !first && styles.listSep]} onPress={() => onPick(id)} accessibilityLabel={`${name}, ${listCount(data, id)}`} accessibilityState={current ? { selected: current === id } : undefined} testID={`list-${id}`}>
       <Icon name={icon} size={22} />
       <T style={styles.listName} numberOfLines={1}>
         {name}
@@ -588,7 +602,7 @@ export function ListGroups({ onPick, current }: { onPick: (id: string) => void; 
         {data.lists.map((l) => row(l.id, l.name, l.id === 'personal' ? 'person' : 'folder', false))}
       </View>
       <View style={styles.listGroup}>{row('done', t('done'), 'done', true)}</View>
-      <Tap style={styles.newList} onPress={() => ui.openSheet({ name: 'listForm' })} testID="new-list" accessibilityLabel={t('newList')}>
+      <Tap highlight style={styles.newList} onPress={() => ui.openSheet({ name: 'listForm' })} testID="new-list" accessibilityLabel={t('newList')}>
         <Icon name="plus" size={18} color={C.muted} />
         <T style={{ color: C.muted, fontSize: 16 }}>{t('newList')}</T>
       </Tap>
@@ -630,6 +644,7 @@ function EditButton() {
   return (
     <View ref={tourRef('edit')} collapsable={false}>
     <Tap
+      scale
       style={[styles.editButton, on && styles.editOn]}
       onPress={() => {
         haptic('select');
@@ -650,7 +665,7 @@ function EditButton() {
 // Apple, iPhone Duo: bars become one vertical bar on the side of the screen, so content gets the
 // full height and every button is under the thumb. Top: ☰, Share, Period. Bottom: quick add —
 // a text card, photos, the camera — and the big «+» (all ways to add, incl. video and files).
-function SideBar({ plan, top, bottom, right, title }: { plan: SidePlan; top: number; bottom: number; right: number; title: string }) {
+function SideBar({ plan, top, bottom, right, left, title }: { plan: SidePlan; top: number; bottom: number; right: number; left?: number; title: string }) {
   const ui = useUI();
   const app = useApp();
   const act = useActions();
@@ -672,14 +687,14 @@ function SideBar({ plan, top, bottom, right, title }: { plan: SidePlan; top: num
   const group = (items: { icon: IconName; label: string; run: () => void; testID: string; on?: boolean }[]) => (
     <View style={styles.sideGroup}>
       {items.map((b) => (
-        <Tap key={b.testID} style={[styles.sideButton, b.on && styles.lockOn]} onPress={b.run} accessibilityLabel={b.label} accessibilityState={b.on === undefined ? undefined : { selected: b.on }} testID={b.testID}>
+        <Tap scale key={b.testID} style={[styles.sideButton, b.on && styles.lockOn]} onPress={b.run} accessibilityLabel={b.label} accessibilityState={b.on === undefined ? undefined : { selected: b.on }} testID={b.testID}>
           <Icon name={b.icon} size={21} color={b.on ? C.bg : undefined} />
         </Tap>
       ))}
     </View>
   );
   return (
-    <View pointerEvents="box-none" style={[styles.side, { top, bottom, right, width: SIDEBAR.width }]} testID="sidebar">
+    <View pointerEvents="box-none" style={[styles.side, left !== undefined ? { top, bottom, left, width: SIDEBAR.width } : { top, bottom, right, width: SIDEBAR.width }]} testID="sidebar">
       {group(plan.top.map((k) => topButtons[k]))}
       <View style={{ alignItems: 'center', gap: SIDEBAR.margin }}>
         {group(plan.quick.map((k) => quickButtons[k]))}

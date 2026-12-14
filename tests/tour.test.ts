@@ -70,4 +70,24 @@ test('1.2: «tour seen» and «open to camera» survive saving and loading', () 
   const off = normaliseData(JSON.parse(JSON.stringify({ ...d, settings: { ...d.settings, openCamera: false } })))!;
   assert.ok(!off.settings.openCamera && !off.settings.tourDone);
 });
+test('1.3 iPhone Duo: a tip never lies across the hinge and stays out of a side strip', () => {
+  const tip = { width: 300, height: 120 };
+  // Half folded like a laptop (inner display upright): hinge band at y 455–495.
+  const laptop = { x: 0, y: 455, width: 669, height: 40 };
+  const card = { x: 20, y: 300, width: 140, height: 140 };
+  const p = tipPlacement(card, tip, { width: 669, height: 951 }, { top: 40, bottom: 24 }, 14, laptop);
+  assert.ok(p.y >= laptop.y + laptop.height || p.y + tip.height <= laptop.y, `off the hinge: ${p.y}`);
+  // Half folded like a book (inner display sideways): hinge band at x 455–495; target on the left.
+  const book = { x: 455, y: 0, width: 40, height: 669 };
+  const left = tipPlacement({ x: 380, y: 100, width: 60, height: 60 }, tip, { width: 951, height: 669 }, { top: 0, bottom: 20, right: 84 }, 14, book);
+  assert.ok(left.x + tip.width <= book.x, `left of the hinge: ${left.x}`);
+  const right = tipPlacement({ x: 520, y: 100, width: 60, height: 60 }, tip, { width: 951, height: 669 }, { top: 0, bottom: 20, right: 84 }, 14, book);
+  assert.ok(right.x >= book.x + book.width, `right of the hinge: ${right.x}`);
+  // Outer display: the strip on the right (84 pt) keeps the tip out.
+  const plus = tipPlacement({ x: 396, y: 594, width: 56, height: 56 }, tip, { width: 466, height: 678 }, { top: 0, bottom: 20, right: 84 });
+  assert.ok(plus.x + tip.width <= 466 - 84 - 16 + 0.5, `clear of the strip: ${plus.x}`);
+  // Split View, app on the left: the strip is on the left.
+  const leftStrip = tipPlacement({ x: 100, y: 200, width: 140, height: 140 }, tip, { width: 475, height: 669 }, { top: 0, bottom: 20, left: 84 });
+  assert.ok(leftStrip.x >= 84 + 16, `clear of the left strip: ${leftStrip.x}`);
+});
 done('tour');

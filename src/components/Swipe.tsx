@@ -157,7 +157,7 @@ export function Swipe({
         },
       ]}
     >
-      <Tap style={[styles.pill, { height: size.pillH, backgroundColor: a.color }]} onPress={() => run(a.kind)} accessibilityLabel={a.label} testID={`${testID}-${a.kind}`}>
+      <Tap scale style={[styles.pill, { height: size.pillH, backgroundColor: a.color }]} onPress={() => run(a.kind)} accessibilityLabel={a.label} testID={`${testID}-${a.kind}`}>
         <Icon name={a.icon} size={20} color="#fff" weight="semibold" />
       </Tap>
       <T style={[styles.caption, { fontSize: captionSize(a.label, side === 'lead' ? SWIPE.pad + room : room) }]} numberOfLines={1} testID={`${testID}-${a.kind}-label`}>

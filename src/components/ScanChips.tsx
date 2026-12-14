@@ -35,6 +35,7 @@ export function ScanChips({ media, due, title, onDue, onAmount, testID }: { medi
       <View style={s.row}>
         {dueChip ? (
           <Tap
+            scale
             style={s.chip}
             onPress={() => {
               haptic('select');
@@ -48,6 +49,7 @@ export function ScanChips({ media, due, title, onDue, onAmount, testID }: { medi
         ) : null}
         {amount ? (
           <Tap
+            scale
             style={s.chip}
             onPress={() => {
               haptic('select');

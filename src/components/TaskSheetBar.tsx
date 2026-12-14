@@ -30,6 +30,7 @@ export function TaskSheetBar({
   return (
     <View style={styles.bar}>
       <Tap
+        scale
         style={styles.check}
         disabled={pending}
         onPress={onToggle}

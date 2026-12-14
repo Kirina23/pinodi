@@ -254,17 +254,17 @@ export function TaskCard(p: CardProps) {
               <Icon name="move" size={18} />
             </View>
           </View>
-          <Tap style={styles.deleteBtn} onPress={p.onDelete} accessibilityLabel={t('deleteNamed', { name })} testID={`delete-${task.id}`}>
+          <Tap scale style={styles.deleteBtn} onPress={p.onDelete} accessibilityLabel={t('deleteNamed', { name })} testID={`delete-${task.id}`}>
             <View style={styles.deleteDot}>
               <Icon name="trash" size={16} color={C.danger} />
             </View>
           </Tap>
           <View style={styles.sizeTools}>
             <View style={styles.sizeSteps}>
-              <Tap style={styles.sizeBtn} disabled={task.size === 0} onPress={() => p.onSize?.(-1)} accessibilityLabel={t('smaller')} testID={`smaller-${task.id}`}>
+              <Tap scale style={styles.sizeBtn} disabled={task.size === 0} onPress={() => p.onSize?.(-1)} accessibilityLabel={t('smaller')} testID={`smaller-${task.id}`}>
                 <Icon name="minus" size={17} />
               </Tap>
-              <Tap style={styles.sizeBtn} disabled={task.size === 3} onPress={() => p.onSize?.(1)} accessibilityLabel={t('larger')} testID={`larger-${task.id}`}>
+              <Tap scale style={styles.sizeBtn} disabled={task.size === 3} onPress={() => p.onSize?.(1)} accessibilityLabel={t('larger')} testID={`larger-${task.id}`}>
                 <Icon name="plus" size={17} />
               </Tap>
             </View>

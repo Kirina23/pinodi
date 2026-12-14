@@ -43,6 +43,8 @@ export const LIGHT = {
   heroB: '#f6f1e5',
   // «−50 %» badges: a dark chip with gold text in both modes.
   badge: '#121210',
+  // 1.3: a row lit under the finger (menus, lists), like an iOS list row.
+  pressed: 'rgba(18,18,16,0.06)',
   // 1.3: the «Pro» mark in the header once Pro is on — warm paper with a gold hairline.
   proBgA: '#f4ead3',
   proBgB: '#fbf6ea',
@@ -84,6 +86,7 @@ export const DARK: Palette = {
   heroA: '#2b2619',
   heroB: '#1f1c15',
   badge: '#3a3527',
+  pressed: 'rgba(242,240,233,0.08)',
   proBgA: '#2e2717',
   proBgB: '#221e14',
   proLine: 'rgba(240,207,134,0.3)',

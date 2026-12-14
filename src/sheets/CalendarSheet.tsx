@@ -83,6 +83,7 @@ export function CalendarSheet() {
 
       <View style={[styles.group, denied && !on && { opacity: 0.5 }]}>
         <Tap
+          highlight
           style={styles.row}
           onPress={toggle}
           // Without access it cannot be turned on, but it can always be turned off.
@@ -112,6 +113,7 @@ export function CalendarSheet() {
                 const picked = c.id === cal?.calendarId;
                 return (
                   <Tap
+                    highlight
                     key={c.id}
                     style={[styles.row, styles.calRow, i > 0 && styles.sep]}
                     onPress={() => {

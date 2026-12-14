@@ -1,6 +1,7 @@
 // "Добавить задачу", "Добавить N файлов" and the task editor.
 import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
+import { useSheetContentWidth } from '../components/SheetHost';
 import { ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { DateField } from '../components/DateField';
 import { RemindRow, RepeatRow, TimeRow, WhenChips } from '../components/WhenRows';
@@ -19,6 +20,7 @@ import type { Media, Repeat, Task } from '../model/types';
 import { mediaSource } from '../storage/media';
 import { useApp } from '../state/AppState';
 import { useActions } from '../state/actions';
+import { haptic } from '../state/haptic';
 import { useUI, type EditorDraft } from '../state/UI';
 import { AVENIR, AVENIR_WEIGHT, C } from '../theme/tokens';
 import { FREE_DOC_LIMIT, TEXT_CARD_MAX } from '../model/constants';
@@ -59,6 +61,7 @@ export function BatchSheet({ files }: { files: Media[] }) {
     // Photos and videos stay without a caption; documents keep their file name.
     const tasks: Task[] = files.map((f, i) => ({ id: uid(), title: f.kind === 'file' ? titleFromFileName(f.name) : '', note: '', due, listId, done: false, size: 1, ...bundleFiles([f]), createdAt: now + i }));
     app.addTasks(tasks);
+    haptic('success');
     ui.closeAll();
     act.showSaved(listId, due);
     ui.toast(t('addedN', { n: tasks.length }));
@@ -94,7 +97,7 @@ export function BatchSheet({ files }: { files: Media[] }) {
         <ListPicker lists={app.data.lists} value={listId} onChange={setListId} label={t('listOfNew')} testID="batch-list" />
       </FormRows>
       <Btn title={t('addTasksN', { n: files.length })} onPress={submit} style={{ marginTop: 18 }} testID="batch-submit" />
-      <Tap style={styles.join} onPress={() => ui.openSheet({ name: 'editor', draft: { ...bundleFiles(files), due, listId } })} testID="batch-join">
+      <Tap scale style={styles.join} onPress={() => ui.openSheet({ name: 'editor', draft: { ...bundleFiles(files), due, listId } })} testID="batch-join">
         <T style={styles.joinText}>{t('joinFiles')}</T>
       </Tap>
     </View>
@@ -104,7 +107,7 @@ export function BatchSheet({ files }: { files: Media[] }) {
 /** No date yet: "Выбрать дату" (the person decides if the task needs one). */
 export function NoDateButton({ onPress }: { onPress: () => void }) {
   return (
-    <Tap onPress={onPress} style={styles.noDate} accessibilityLabel={t('pickDate')} testID="no-date">
+    <Tap scale onPress={onPress} style={styles.noDate} accessibilityLabel={t('pickDate')} testID="no-date">
       <T style={{ fontSize: 14, color: C.muted }}>{t('pickDate')}</T>
     </Tap>
   );
@@ -136,11 +139,12 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
   const [color, setColor] = useState<TagColor | undefined>(task ? task.color : (ui.color ?? undefined));
   const [error, setError] = useState('');
   const titleRef = useRef<TextInputInstance>(null);
+  const sheetInnerW = useSheetContentWidth();
 
   if (id && !task) return null;
   const hasMedia = !!cover || files.length > 0;
   const heading = textMode ? t('textCardShort') : task ? t('task') : t('newTask');
-  const previewW = Math.min(scr.width, 560) - 40;
+  const previewW = sheetInnerW ?? Math.min(scr.width, 560) - 40;
   // Text card: the font shrinks while typing, as it will on the card.
   const inputFit = fitCardText(title, previewW - 32, 130, { min: 17, max: 28 });
   // Its height follows the text (grows and shrinks): lines at that size + the padding.
@@ -178,6 +182,7 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
     let name = title.trim();
     if (!name && !hasMedia) {
       setError(t('formError'));
+      haptic('warning');
       titleRef.current?.focus();
       return;
     }
@@ -199,7 +204,11 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
       files: textMode ? [] : files,
     };
     if (task) app.updateTask(task.id, values);
-    else app.addTasks([{ id: uid(), ...values, done: false, size: 1, createdAt: Date.now() }]);
+    else {
+      app.addTasks([{ id: uid(), ...values, done: false, size: 1, createdAt: Date.now() }]);
+      // 1.3: a new task lands with a soft «done» tick (an edit just closes).
+      haptic('success');
+    }
     ui.closeAll();
     act.showSaved(listId, due, color);
     ui.toast(t(task ? 'changesSaved' : 'taskAdded'));
@@ -215,7 +224,7 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
         <T style={styles.editorTitle} numberOfLines={1} accessibilityRole="header">
           {heading}
         </T>
-        <Tap onPress={submit} style={styles.saveBtn} testID="editor-save" accessibilityLabel={task ? t('finish') : t('add')}>
+        <Tap scale onPress={submit} style={styles.saveBtn} testID="editor-save" accessibilityLabel={task ? t('finish') : t('add')}>
           <T style={styles.saveText}>{task ? t('finish') : t('add')}</T>
         </Tap>
       </View>
@@ -228,17 +237,17 @@ export function EditorSheet({ id, draft, text }: { id?: string; draft?: EditorDr
               <IconButton icon="close" label={t('removeCover')} onPress={removeCover} style={styles.removeCover} iconSize={17} testID="remove-cover" />
             </View>
             <View style={styles.photoActions}>
-              <Tap onPress={replaceCover} style={styles.photoAction} testID="replace-cover">
+              <Tap scale onPress={replaceCover} style={styles.photoAction} testID="replace-cover">
                 <T style={styles.photoActionText}>{cover.kind === 'video' ? t('replaceVideo') : t('replacePhoto')}</T>
               </Tap>
-              <Tap onPress={appendFiles} style={styles.photoAction} testID="append-files">
+              <Tap scale onPress={appendFiles} style={styles.photoAction} testID="append-files">
                 <Icon name="plus" size={17} color={C.muted} />
                 <T style={styles.photoActionText}>{t('filesBtn')}</T>
               </Tap>
             </View>
           </View>
         ) : (
-          <Tap style={styles.uploadSlot} onPress={appendFiles} testID="upload-slot" accessibilityLabel={t('addPhotoOrFiles')}>
+          <Tap scale style={styles.uploadSlot} onPress={appendFiles} testID="upload-slot" accessibilityLabel={t('addPhotoOrFiles')}>
             <Icon name="paperclip" size={28} color={C.muted} />
             <T style={{ color: C.muted, fontSize: 16 }}>{t('addPhotoOrFiles')}</T>
             <T style={{ color: C.muted, fontSize: 12 }}>{t('canPickSeveral')}</T>

@@ -12,6 +12,7 @@ import { t } from '../i18n';
 import { TOUR_STEPS, holeFor, tipPlacement, type Rect, type TourTarget } from '../model/tour';
 import { useApp } from '../state/AppState';
 import { useUI } from '../state/UI';
+import { useFold } from '../hooks/useScreen';
 import { haptic } from '../state/haptic';
 import { measureTarget } from '../state/tourTargets';
 import { C } from '../theme/tokens';
@@ -50,21 +51,27 @@ function Tour() {
   const win = useWindowDimensions();
   const ins = useSafeAreaInsets();
   const reduce = useReduceMotion();
+  // iPhone Duo: the tip stays off the hinge when the device is half folded.
+  const fold = useFold();
   // Only the steps whose target is on the screen, in order.
   const [steps, setSteps] = useState<{ id: TourTarget; rect: Rect }[] | null>(null);
   const [i, setI] = useState(0);
   const [tip, setTip] = useState({ width: Math.min(340, win.width - 32), height: 180 });
   const a = useRef(new Animated.Value(0)).current;
-  // 1.3 («отклик заметнее»): the lit area is animated. It starts as a point in the middle of a fully
-  // dimmed screen (so the dimming shows the moment the tour is asked for), opens around the first
-  // target, glides from one target to the next, and a soft ring pulses around it to draw the eye.
+  // 1.3 (Лиза: «в начале неприятно, когда инструкция»): the light starts as the whole screen —
+  // nothing dark yet — and the dimming gathers softly around the first target while it fades in
+  // (an iris, not a black screen that then opens a pinhole). Then it glides from one target to the
+  // next, and a soft ring pulses around the lit thing to draw the eye.
   const geo = useRef({
-    x: new Animated.Value(win.width / 2),
-    y: new Animated.Value(win.height / 2),
-    w: new Animated.Value(0),
-    h: new Animated.Value(0),
-    r: new Animated.Value(0),
+    x: new Animated.Value(0),
+    y: new Animated.Value(0),
+    w: new Animated.Value(win.width),
+    h: new Animated.Value(win.height),
+    r: new Animated.Value(44),
   }).current;
+  const entered = useRef(false);
+  // The white edge of the lit area shows only once the light has gathered (no frame around the whole screen).
+  const edge = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
   const tipA = useRef(new Animated.Value(0)).current;
   const loop = useRef<Animated.CompositeAnimation | null>(null);
@@ -84,11 +91,11 @@ function Tour() {
     Animated.timing(a, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => ui.endTour());
   }, [a, app, ui]);
 
-  // The screen dims right away; the targets are measured once the board has settled (the menu
-  // sheet is still sliding away when the tour is started from it), and again on rotation.
+  // The targets are measured once the board has settled (the menu sheet is still sliding away when
+  // the tour is started from it), and again on rotation. Nothing dims before there is something to
+  // light: the dimming and the light come together.
   useEffect(() => {
     let alive = true;
-    Animated.timing(a, { toValue: 1, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     const timer = setTimeout(async () => {
       const found = await measureAll();
       if (!alive) return;
@@ -97,7 +104,7 @@ function Tour() {
         return;
       }
       setSteps(found);
-    }, steps ? 60 : 380);
+    }, steps ? 60 : 300);
     return () => {
       alive = false;
       clearTimeout(timer);
@@ -119,6 +126,7 @@ function Tour() {
     const to = { x: hole.x, y: hole.y, w: hole.width, h: hole.height, r: hole.radius };
     const keys = ['x', 'y', 'w', 'h', 'r'] as const;
     const afterMove = () => {
+      Animated.timing(edge, { toValue: 1, duration: 180, useNativeDriver: false }).start();
       Animated.timing(tipA, { toValue: 1, duration: reduce ? 120 : 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       if (reduce) return;
       loop.current = Animated.loop(
@@ -129,14 +137,19 @@ function Tour() {
       );
       loop.current.start();
     };
+    const first = !entered.current;
+    entered.current = true;
+    if (first) Animated.timing(a, { toValue: 1, duration: reduce ? 200 : 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     if (reduce) {
       keys.forEach((k) => geo[k].setValue(to[k]));
       afterMove();
       return;
     }
-    Animated.parallel(keys.map((k) => Animated.spring(geo[k], { toValue: to[k], useNativeDriver: false, stiffness: 230, damping: 26, mass: 1 }))).start();
+    // The first time slower and softer (the light gathers in), then brisk between steps.
+    const spring = first ? { stiffness: 120, damping: 20 } : { stiffness: 230, damping: 26 };
+    Animated.parallel(keys.map((k) => Animated.spring(geo[k], { toValue: to[k], useNativeDriver: false, mass: 1, ...spring }))).start();
     // The tip doesn't wait for the spring to rest: it comes in as the light arrives.
-    const timer = setTimeout(afterMove, 170);
+    const timer = setTimeout(afterMove, first ? 360 : 170);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step?.id, hole?.x, hole?.y, hole?.width, hole?.height, reduce]);
@@ -172,7 +185,7 @@ function Tour() {
     );
   }
   const last = i >= steps.length - 1;
-  const place = tipPlacement(hole, tip, win, { top: ins.top, bottom: ins.bottom });
+  const place = tipPlacement(hole, tip, win, { top: ins.top, bottom: ins.bottom, left: ins.left, right: ins.right }, 14, fold);
   const next = () => {
     if (last) {
       haptic('light');
@@ -189,6 +202,7 @@ function Tour() {
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: a }]} testID="tour" accessibilityViewIsModal>
       {dim}
       <Animated.View style={[styles.litBox, { left: geo.x, top: geo.y, width: geo.w, height: geo.h, borderRadius: geo.r }]}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.litEdge, { borderRadius: geo.r, opacity: edge }]} />
         {/* The pulse (its own layer: native-driven, while the box above moves on the JS side). */}
         <Animated.View
           pointerEvents="none"
@@ -237,7 +251,8 @@ function Tour() {
 
 const styles = StyleSheet.create({
   dim: { position: 'absolute', borderColor: C.tourDim },
-  litBox: { position: 'absolute', borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)' },
+  litBox: { position: 'absolute' },
+  litEdge: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)' },
   pulse: { position: 'absolute', left: -2, top: -2, right: -2, bottom: -2, borderWidth: 3, borderColor: 'rgba(255,255,255,0.95)' },
   tip: { position: 'absolute', backgroundColor: C.card, borderRadius: 22, paddingTop: 10, paddingBottom: 14, paddingLeft: 18, paddingRight: 10, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 10 } },
   tipHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
